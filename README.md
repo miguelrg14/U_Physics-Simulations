@@ -52,6 +52,7 @@ Window → General → Test Runner → EditMode → Run All.
 
 | Assembly | Covers |
 |----------|--------|
+| `PhysicsSim.Shared.Tests` | Chart series keep the whole run within their capacity and skip invalid values; the shape shader loads from Resources; shape batches render; overlay font sizes |
 | `PhysicsSim.Integrators.Tests` | Every method follows the exact spring with a small step; the order of convergence of each method; Explicit Euler gains energy every step; semi-implicit Euler and Verlet keep it bounded for 1000 periods; RK4 loses it slowly; Verlet keeps the orbit between periapsis and apoapsis while Euler lets it escape; the wide pendulum swing keeps its energy; force evaluations per step; determinism |
 
 ## Project structure
