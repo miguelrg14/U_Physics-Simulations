@@ -1,0 +1,34 @@
+# Documentación · Physics Simulations
+
+Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho distinto y qué queda por hacer.
+
+## Método de trabajo
+
+1. Ver el vídeo o leer el artículo de referencia.
+2. Leer el código original **solo como referencia** (los repos de Sebastian Lague están migrados en
+   `Sebastian-Lague_Studies/My project/Assets/SebastianLague/Rxx_*`).
+3. Cerrar el original y escribir la demo desde cero en este repo:
+   - el núcleo de la simulación en C# puro (`Scripts/Core`), sin objetos de Unity, para poder testearlo;
+   - un MonoBehaviour con `[DemoScene("Nombre")]` que lo dibuja y monta el panel;
+   - tests EditMode que **midan** algo (orden de convergencia, conservación, coste…), no solo que "no pete".
+4. Añadir algo que el original no tenga y contarlo en el README.
+5. Registrar la demo en `_Menu/Scripts/DemoCatalog.cs` y ejecutar **Lab → Rebuild scenes and build settings**.
+6. Captura para el README: en el editor, F12 dentro de la demo guarda la miniatura del menú.
+
+## Hoja de ruta
+
+| # | Demo | Referencia | Qué aporto yo |
+|---|------|------------|---------------|
+| 01 | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
+| 02 | N-Body | Lague, *Solar System* (`R36`) | Predicción de órbitas, Barnes-Hut contra O(n²) |
+| 03 | Cuerpos rígidos | Lague, *Object Placement with Physics* (`R25`); Catto (Box2D) | Solver 2D propio de impulsos, comparado con PhysX |
+| 04 | Tela y cuerdas | Lague, *Cloth and IK Test* (`R05`); Müller (PBD) | Verlet → PBD → XPBD, desgarro, viento |
+| 05 | Cuerpos blandos | Macklin et al. (XPBD) | Shape matching, rigidez independiente del dt |
+| 06 | Fluido SPH 2D | Lague, *Fluid-Sim* (`R16`) | CPU y luego GPU, spatial hash, tests de densidad |
+| 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, render de superficie |
+| 08 | Humo en rejilla | Lague, *Smoke-Simulation* (`R35`); Stam | Advección, proyección (Jacobi vs Gauss-Seidel), vorticidad |
+| 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`) | Proyecto final: SPH + gravedad radial + SDF |
+
+## Apuntes
+
+- [01 · Integradores](01_Integrators.md)

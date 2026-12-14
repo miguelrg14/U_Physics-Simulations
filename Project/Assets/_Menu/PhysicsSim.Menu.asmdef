@@ -1,0 +1,17 @@
+{
+    "name": "PhysicsSim.Menu",
+    "rootNamespace": "PhysicsSim.Menu",
+    "references": [
+        "PhysicsSim.Shared",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

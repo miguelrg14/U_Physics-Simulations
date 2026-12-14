@@ -1,0 +1,19 @@
+{
+    "name": "PhysicsSim.Editor",
+    "rootNamespace": "PhysicsSim.Editor",
+    "references": [
+        "PhysicsSim.Shared",
+        "PhysicsSim.Menu"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,160 @@
+# Uploads the game to itch.io with butler.
+#
+# - Runs by itself when the CI workflow finishes successfully for a v* tag (release) or on main (web build only).
+# - Can also be started by hand: Actions > Publish to itch.io > Run workflow (optionally with a tag;
+#   empty = the latest GitHub release).
+#
+# Each file of the GitHub release goes to its itch.io channel:
+#   *WebGL* / *web* zip -> html5      *Windows* / *win64* -> windows
+#   *Linux*             -> linux      *.apk               -> android
+# If the release has no web build, the latest GitHub Pages build is uploaded as html5.
+#
+# Setup (Settings > Secrets and variables > Actions):
+#   Secret   BUTLER_API_KEY  key from https://itch.io/user/settings/api-keys
+#   Variable ITCH_GAME       itch.io user/game, e.g. miguel-rg14/physics-simulations (from https://miguel-rg14.itch.io/my-game)
+# Without them the workflow just skips.
+
+name: Publish to itch.io
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (empty = latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: itch
+  cancel-in-progress: false
+
+jobs:
+  itch:
+    name: Push to itch.io
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (startsWith(github.event.workflow_run.head_branch, 'v') ||
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_GAME: ${{ vars.ITCH_GAME }}
+      INPUT_TAG: ${{ github.event.inputs.tag }}
+      RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check itch.io settings
+        id: cfg
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_GAME" ]; then
+            echo "::warning::Set the BUTLER_API_KEY secret and the ITCH_GAME variable to publish to itch.io. Skipping."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the builds
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p rel pages channels
+
+          # Which release: the tag that triggered the build, the one typed by hand, or the latest
+          tag=""
+          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"
+          elif [[ "${RUN_BRANCH:-}" == v* ]]; then tag="$RUN_BRANCH"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag=$(gh api "repos/$REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
+          fi
+          echo "Release: ${tag:-none (web build only)}"
+          if [ -n "$tag" ]; then
+            gh release download "$tag" -R "$REPO" -D rel
+            version="${tag#v}"
+          else
+            version="$(date -u +%Y.%m.%d)-${RUN_SHA:-$GITHUB_SHA}"
+            version="${version:0:19}"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+          # Sort every release file into its channel folder
+          shopt -s nullglob nocasematch
+          for f in rel/*; do
+            name=$(basename "$f")
+            case "$name" in
+              *server*) echo "skip $name"; continue ;;
+              *.apk) ch=android ;;
+              *webgl*|*web*|*html*) ch=html5 ;;
+              *windows*|*win64*|*win*) ch=windows ;;
+              *linux*) ch=linux ;;
+              *mac*|*osx*) ch=mac ;;
+              *) echo "skip $name (unknown platform)"; continue ;;
+            esac
+            [ -e "channels/$ch" ] && { echo "skip $name ($ch already has a build)"; continue; }
+            echo "$name -> $ch"
+            mkdir -p "channels/$ch"
+            case "$name" in
+              *.zip) unzip -q "$f" -d "channels/$ch" ;;
+              *.tar.gz|*.tgz) tar -xzf "$f" -C "channels/$ch" ;;
+              *) cp "$f" "channels/$ch/" ;;
+            esac
+          done
+
+          # No web build in the release: take the latest GitHub Pages build
+          if [ ! -e channels/html5 ]; then
+            run=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=1" --jq '.artifacts[0].workflow_run.id // empty' || true)
+            if [ -n "$run" ]; then
+              echo "Web build from the GitHub Pages artifact of run $run"
+              gh run download "$run" -R "$REPO" -n github-pages -D pages
+              mkdir -p channels/html5
+              tar -xf pages/artifact.tar -C channels/html5
+            else
+              echo "No web build found"
+            fi
+          fi
+
+          # Unity debug folders are not for players
+          find channels -maxdepth 3 -type d \( -name '*_DoNotShip' -o -name '*_ButDontShipItWithYourGame' \) -prune -exec rm -rf {} +
+          ls -R channels | head -60
+
+      - name: Install butler
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$HOME/butler" && chmod +x "$HOME/butler/butler"
+          echo "$HOME/butler" >> "$GITHUB_PATH"
+          "$HOME/butler/butler" -V
+
+      - name: Push to itch.io
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pushed=0
+          for dir in channels/*/; do
+            ch=$(basename "$dir")
+            src="${dir%/}"
+            if [ "$ch" = html5 ]; then
+              # itch.io needs index.html at the top of the upload
+              index=$(find "$src" -name index.html -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)
+              [ -n "$index" ] || { echo "::warning::No index.html in the web build; skipping html5"; continue; }
+              src=$(dirname "$index")
+            elif [ "$ch" = android ]; then
+              src=$(ls "$src"/*.apk | head -1)
+            fi
+            echo "butler push $src $ITCH_GAME:$ch ($VERSION)"
+            butler push "$src" "$ITCH_GAME:$ch" --userversion "$VERSION"
+            pushed=$((pushed + 1))
+          done
+          [ "$pushed" -gt 0 ] || { echo "::error::Nothing to publish"; exit 1; }
+          echo "Published $pushed channel(s) to https://${ITCH_GAME%%/*}.itch.io/${ITCH_GAME#*/}"

@@ -1,0 +1,225 @@
+# Runs the EditMode tests on every push and pull request, and on pushes to main
+# also builds the WebGL player and publishes it to GitHub Pages.
+# On a v* tag it also builds the Windows player and attaches both builds
+# (PhysicsSimulations-<tag>-Windows.zip and PhysicsSimulations-<tag>-WebGL.zip) to the GitHub release,
+# creating the release if it does not exist yet. A manual run builds Windows too,
+# downloadable from the run's artifacts.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   UNITY_LICENSE   contents of the Unity_lic.ulf file of a Personal license
+#   UNITY_EMAIL     Unity account email
+#   UNITY_PASSWORD  Unity account password
+# GitHub Pages must be set to "Source: GitHub Actions" (Settings > Pages).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_PATH: Project
+  # GameCI picks Docker images with the "-3" suffix, but newer editors (6000.7+) only have
+  # "-4" images, so every Unity step names its image explicitly. Keep this in step with
+  # Project/ProjectSettings/ProjectVersion.txt when the editor is updated.
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.0f1
+
+jobs:
+  test:
+    name: EditMode tests
+    runs-on: ubuntu-latest
+    # checks: write lets the test runner publish the "EditMode test results" check run.
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-test-${{ hashFiles('Project/Assets/**', 'Project/Packages/**', 'Project/ProjectSettings/**') }}
+          restore-keys: Library-test-
+
+      - uses: game-ci/unity-test-runner@v4
+        id: tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          # Lets the action read the game-ci CLI release without hitting GitHub's anonymous rate limit (403)
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          testMode: editmode
+          customImage: ${{ env.UNITY_IMAGE }}-base-4
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: EditMode test results
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: ${{ steps.tests.outputs.artifactsPath }}
+
+  build:
+    name: WebGL build
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # The Unity Docker image plus a WebGL build need more disk than the runner has free.
+      - uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+
+      # Linking the web player (IL2CPP + Emscripten) can exceed the runner's RAM; when it does,
+      # the build is killed with exit code 137. 12 GB of swap on the large /mnt disk avoids it.
+      - name: Add swap space
+        run: |
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile
+          sudo fallocate -l 12G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-WebGL-${{ hashFiles('Project/Assets/**', 'Project/Packages/**', 'Project/ProjectSettings/**') }}
+          restore-keys: Library-WebGL-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: WebGL
+          customImage: ${{ env.UNITY_IMAGE }}-webgl-4
+          buildName: PhysicsSimulations
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/WebGL/PhysicsSimulations
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: WebGL
+          path: build/WebGL/PhysicsSimulations
+          retention-days: 7
+
+  build-windows:
+    name: Windows build
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      # The Unity Docker image needs more disk than the runner has free.
+      - uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-StandaloneWindows64-${{ hashFiles('Project/Assets/**', 'Project/Packages/**', 'Project/ProjectSettings/**') }}
+          restore-keys: Library-StandaloneWindows64-
+
+      # Standalone uses the Mono scripting backend, so the Linux runner can build the Windows player.
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: StandaloneWindows64
+          customImage: ${{ env.UNITY_IMAGE }}-windows-mono-4
+          buildName: PhysicsSimulations
+
+      # Unity debug folders (*_DoNotShip, *_ButDontShipItWithYourGame) are not for players.
+      - name: Remove debug folders
+        run: sudo find build/StandaloneWindows64 -maxdepth 1 -type d \( -name '*_DoNotShip' -o -name '*_ButDontShipItWithYourGame' \) -exec rm -rf {} +
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: build/StandaloneWindows64
+          retention-days: 7
+
+  release:
+    name: Attach builds to the GitHub release
+    needs: [build, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows
+          path: PhysicsSimulations-Windows/PhysicsSimulations
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: WebGL
+          path: PhysicsSimulations-WebGL/PhysicsSimulations
+
+      # Each zip holds a single PhysicsSimulations folder, so unzipping it does not scatter files.
+      - name: Zip the builds
+        run: |
+          set -euo pipefail
+          (cd PhysicsSimulations-Windows && zip -qr "../PhysicsSimulations-$TAG-Windows.zip" PhysicsSimulations)
+          (cd PhysicsSimulations-WebGL && zip -qr "../PhysicsSimulations-$TAG-WebGL.zip" PhysicsSimulations)
+          ls -lh ./*.zip
+
+      - name: Create or update the release
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+            "PhysicsSimulations-$TAG-Windows.zip" "PhysicsSimulations-$TAG-WebGL.zip"
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
