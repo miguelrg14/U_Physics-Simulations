@@ -186,6 +186,26 @@ namespace PhysicsSim.Shared
             }
         }
 
+        /// <summary>
+        ///     Filled polygon as a fan around <paramref name="center"/>: right for any shape every edge of which is
+        ///     visible from the centre (convex or star-shaped, like a squashed soft body)
+        /// </summary>
+        public void StarPolygon(Vector3 center, IReadOnlyList<Vector3> points, Color color)
+        {
+            if (points.Count < 3) return;
+            int start = vertices.Count;
+            vertices.Add(center);
+            colors.Add(color);
+            for (int i = 0; i < points.Count; i++)
+            {
+                vertices.Add(points[i]);
+                colors.Add(color);
+                triangles.Add(start);
+                triangles.Add(start + 1 + i);
+                triangles.Add(start + 1 + (i + 1) % points.Count);
+            }
+        }
+
         public void FillRect(Rect rect, Color color, float z = 0f)
         {
             int start = vertices.Count;

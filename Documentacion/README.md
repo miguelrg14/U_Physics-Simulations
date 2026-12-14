@@ -23,7 +23,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 02 ✅ | N-Body | Lague, *Solar System* (`R36`); Barnes & Hut | Predicción de órbitas, marco de referencia, Barnes-Hut contra O(n²), figura en ocho |
 | 03 ✅ | Cuerpos rígidos | Catto (Box2D Lite, GDC 2006); Lague, *Object Placement with Physics* (`R25`) | Solver 2D propio de impulsos, lado a lado con Unity Physics 2D |
 | 04 ✅ | Tela y cuerdas | Jakobsen; Müller (PBD); Macklin (XPBD, small steps); Lague, *Cloth and IK Test* (`R05`) | Los tres solvers lado a lado, rigidez medida en tests, substeps vs iteraciones, cuchillo y desgarro |
-| 05 | Cuerpos blandos | Macklin et al. (XPBD) | Shape matching, rigidez independiente del dt |
+| 05 ✅ | Cuerpos blandos | Müller (shape matching); Macklin (XPBD) | Gelatina, globos con presión y blobs; colisión entre anillos |
 | 06 | Fluido SPH 2D | Lague, *Fluid-Sim* (`R16`) | CPU y luego GPU, spatial hash, tests de densidad |
 | 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, render de superficie |
 | 08 | Humo en rejilla | Lague, *Smoke-Simulation* (`R35`); Stam | Advección, proyección (Jacobi vs Gauss-Seidel), vorticidad |
@@ -35,3 +35,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [02 · N-Body](02_NBody.md)
 - [03 · Cuerpos rígidos](03_RigidBodies.md)
 - [04 · Tela y cuerdas](04_Cloth.md)
+- [05 · Cuerpos blandos](05_SoftBodies.md)

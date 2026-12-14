@@ -93,8 +93,17 @@ namespace PhysicsSim.Menu
                 "Macklin et al., \"XPBD\" (2016) and \"Small Steps in Physics Simulation\" (2019); Sebastian Lague, \"Cloth and IK Test\""),
 
             new DemoInfo("05", "Soft Bodies", "XPBD · Shape Matching", Deformables,
-                "Squishy bodies that keep their shape, with stiffness that does not depend on the time step.",
-                null, null, null, "Macklin, Müller & Chentanez, \"XPBD\""),
+                "Jelly, balloons and blobs made of particle rings: shape matching, area and pressure, colliding with each other.",
+                "SB_SoftBodies",
+                new[] { "Right panel: scenario, substeps, friction, jelly stiffness, balloon pressure, blob softness",
+                        "Left drag: pull a body by a particle  ·  Right click: drop a jelly, balloon or blob",
+                        "Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "The faint outline on each jelly is the rest shape, rotated and moved to fit the particles best: shape " +
+                "matching pulls every particle toward it. Balloons have no rest shape, only an area: raise the pressure " +
+                "and they inflate and lift the blocks on top of them. Pull a body apart and let go: it jiggles back.",
+                "Müller et al., \"Meshless Deformations Based on Shape Matching\" (2005); Macklin, Müller & Chentanez, " +
+                "\"XPBD\" (2016); Macklin et al., \"Small Steps in Physics Simulation\" (2019)"),
 
             new DemoInfo("06", "Particle Fluid 2D", "SPH", Fluids,
                 "Smoothed particle hydrodynamics in 2D, first on the CPU and then on the GPU, with a spatial hash.",
