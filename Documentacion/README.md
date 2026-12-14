@@ -19,8 +19,8 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 
 | # | Demo | Referencia | Qué aporto yo |
 |---|------|------------|---------------|
-| 01 | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
-| 02 | N-Body | Lague, *Solar System* (`R36`) | Predicción de órbitas, Barnes-Hut contra O(n²) |
+| 01 ✅ | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
+| 02 ✅ | N-Body | Lague, *Solar System* (`R36`); Barnes & Hut | Predicción de órbitas, marco de referencia, Barnes-Hut contra O(n²), figura en ocho |
 | 03 | Cuerpos rígidos | Lague, *Object Placement with Physics* (`R25`); Catto (Box2D) | Solver 2D propio de impulsos, comparado con PhysX |
 | 04 | Tela y cuerdas | Lague, *Cloth and IK Test* (`R05`); Müller (PBD) | Verlet → PBD → XPBD, desgarro, viento |
 | 05 | Cuerpos blandos | Macklin et al. (XPBD) | Shape matching, rigidez independiente del dt |
@@ -32,3 +32,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 ## Apuntes
 
 - [01 · Integradores](01_Integrators.md)
+- [02 · N-Body](02_NBody.md)

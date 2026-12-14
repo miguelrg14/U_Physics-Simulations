@@ -51,8 +51,18 @@ namespace PhysicsSim.Menu
                 "Gaffer On Games, \"Integration Basics\"; Hairer, Lubich & Wanner, \"Geometric Numerical Integration\""),
 
             new DemoInfo("02", "N-Body Gravity · Orbits", "Gravitation", Foundations,
-                "Planets and moons pulling on each other, with orbit prediction and Barnes-Hut against brute force.",
-                null, null, null, "Sebastian Lague, \"Solar System\""),
+                "Planets, moons, a three-body choreography and a galaxy of thousands of stars pulling on each other.",
+                "NB_Orbits",
+                new[] { "Right panel: scenario, brute force or Barnes-Hut, θ, time step and orbit prediction",
+                        "Left drag: slingshot a new body (pull back and release)",
+                        "Right click a body: watch everything from it  ·  Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "Right click the third planet: its moon's path, a wiggle around the sun, becomes a closed loop. The faint lines " +
+                "are the predicted orbits, computed by running a copy of the system ahead. In the galaxy, Barnes-Hut lets far " +
+                "groups of stars pull as one mass: compare its interactions per step with what brute force would need, then " +
+                "raise θ and watch the force error grow.",
+                "Sebastian Lague, \"Solar System\"; Barnes & Hut, \"A hierarchical O(N log N) force-calculation algorithm\" (1986); " +
+                "Chenciner & Montgomery (2000), the figure-eight orbit"),
 
             new DemoInfo("03", "Rigid Bodies · Impulses", "Rigid Body Dynamics", Foundations,
                 "A 2D rigid body solver written from scratch (collision detection, impulses, friction), next to PhysX.",
