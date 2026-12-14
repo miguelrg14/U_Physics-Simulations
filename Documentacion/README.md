@@ -24,7 +24,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 03 ✅ | Cuerpos rígidos | Catto (Box2D Lite, GDC 2006); Lague, *Object Placement with Physics* (`R25`) | Solver 2D propio de impulsos, lado a lado con Unity Physics 2D |
 | 04 ✅ | Tela y cuerdas | Jakobsen; Müller (PBD); Macklin (XPBD, small steps); Lague, *Cloth and IK Test* (`R05`) | Los tres solvers lado a lado, rigidez medida en tests, substeps vs iteraciones, cuchillo y desgarro |
 | 05 ✅ | Cuerpos blandos | Müller (shape matching); Macklin (XPBD) | Gelatina, globos con presión y blobs; colisión entre anillos |
-| 06 | Fluido SPH 2D | Lague, *Fluid-Sim* (`R16`) | CPU y luego GPU, spatial hash, tests de densidad |
+| 06 ✅ | Fluido SPH 2D | Müller 2003; Clavet 2005; Lague, *Fluid-Sim* (`R16`) | CPU con rejilla densa por counting sort, Parallel.For, tests de kernels y densidad |
 | 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, render de superficie |
 | 08 | Humo en rejilla | Lague, *Smoke-Simulation* (`R35`); Stam | Advección, proyección (Jacobi vs Gauss-Seidel), vorticidad |
 | 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`) | Proyecto final: SPH + gravedad radial + SDF |
@@ -36,3 +36,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [03 · Cuerpos rígidos](03_RigidBodies.md)
 - [04 · Tela y cuerdas](04_Cloth.md)
 - [05 · Cuerpos blandos](05_SoftBodies.md)
+- [06 · Fluido SPH 2D](06_Fluid2D.md)

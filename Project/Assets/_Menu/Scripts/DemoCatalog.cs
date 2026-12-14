@@ -106,8 +106,19 @@ namespace PhysicsSim.Menu
                 "\"XPBD\" (2016); Macklin et al., \"Small Steps in Physics Simulation\" (2019)"),
 
             new DemoInfo("06", "Particle Fluid 2D", "SPH", Fluids,
-                "Smoothed particle hydrodynamics in 2D, first on the CPU and then on the GPU, with a spatial hash.",
-                null, null, null, "Sebastian Lague, \"Coding Adventure: Simulating Fluids\""),
+                "Smoothed particle hydrodynamics in 2D on the CPU: a uniform grid for neighbours, double density relaxation and Parallel.For.",
+                "FL_Fluid2D",
+                new[] { "Right panel: scenario, stiffness, near stiffness, viscosity, gravity and substeps",
+                        "Left drag: pull the fluid  ·  Right drag: push it",
+                        "Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "Each particle measures its density from its neighbours; above the rest density it pushes them away. " +
+                "Lower the pressure stiffness and the water compresses (watch the density chart); lower the near " +
+                "stiffness and particles clump into pairs. Switch the colours to density: the surface is dark because " +
+                "half of its neighbourhood is empty. Turn Parallel.For off to see what the cores buy.",
+                "Müller, Charypar & Gross, \"Particle-Based Fluid Simulation for Interactive Applications\" (2003); " +
+                "Clavet, Beaudoin & Poulin, \"Particle-based Viscoelastic Fluid Simulation\" (2005); " +
+                "Sebastian Lague, \"Coding Adventure: Simulating Fluids\""),
 
             new DemoInfo("07", "Particle Fluid 3D", "SPH on the GPU", Fluids,
                 "A 3D SPH fluid in compute shaders with GPU sorting, rendered as a surface.",

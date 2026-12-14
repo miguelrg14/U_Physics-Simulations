@@ -1,0 +1,17 @@
+{
+    "name": "PhysicsSim.Fluid2D",
+    "rootNamespace": "PhysicsSim.Fluid2D",
+    "references": [
+        "PhysicsSim.Shared",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
