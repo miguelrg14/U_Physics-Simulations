@@ -17,7 +17,7 @@ Every demo starts from an idea I studied elsewhere, often one of Sebastian Lague
 | 01 | Explicit Euler · Semi-implicit Euler · Velocity Verlet · RK4 | Integrators: spring, pendulum and orbit | ✅ |
 | 02 | N-body gravity · Velocity Verlet · Barnes-Hut quadtree | Orbits: solar system, figure eight, binary star, galaxy | ✅ |
 | 03 | SAT · contact clipping · sequential impulses · warm starting | Rigid bodies: own 2D solver next to Unity Physics 2D | ✅ |
-| 04 | Verlet · PBD · XPBD | Cloth and ropes | Planned |
+| 04 | Verlet · PBD · XPBD · substeps | Cloth and ropes, three solvers side by side | ✅ |
 | 05 | XPBD · shape matching | Soft bodies | Planned |
 | 06 | SPH (CPU and GPU) | Particle fluid 2D | Planned |
 | 07 | SPH in compute shaders | Particle fluid 3D | Planned |
@@ -26,15 +26,18 @@ Every demo starts from an idea I studied elsewhere, often one of Sebastian Lague
 
 Every demo has a help panel (**H**), a settings panel on the right, and **Esc** to return to the menu.
 
-| 01 · Integrators | 02 · N-Body | 03 · Rigid Bodies |
-|---|---|---|
-| ![Four springs stepped by four integrators; Explicit Euler has gained 135% energy while RK4 is still exact](docs/media/01_integrators.png) | ![Planets with their predicted orbits; the moon of the third planet draws a wiggle around the sun](docs/media/02_nbody.png) | ![The same pyramid of 78 boxes in this solver (left) and in Unity Physics 2D (right)](docs/media/03_rigidbodies.png) |
+| 01 · Integrators | 02 · N-Body |
+|---|---|
+| ![Four springs stepped by four integrators; Explicit Euler has gained 135% energy while RK4 is still exact](docs/media/01_integrators.png) | ![Planets with their predicted orbits; the moon of the third planet draws a wiggle around the sun](docs/media/02_nbody.png) |
+| **03 · Rigid Bodies** | **04 · Cloth & Ropes** |
+| ![The same pyramid of 78 boxes in this solver (left) and in Unity Physics 2D (right)](docs/media/03_rigidbodies.png) | ![The same cloth under Verlet, PBD and XPBD, coloured by stretch](docs/media/04_cloth.png) |
 
 ## Highlights
 
 - **Integrators (01).** The same spring, pendulum and orbit run side by side under four integrators with the same time step, and the panel plots the energy each one gains or loses. Explicit Euler gains energy every step: on the spring each step multiplies the energy by exactly 1 + (ω·dt)². Semi-implicit Euler costs the same, but it is symplectic, so its energy only oscillates around the true value. Velocity Verlet keeps the cached acceleration and needs one force evaluation per step, like Euler, while being second order. RK4 is fourth order but slowly loses energy. An "equal cost" switch gives RK4 one step of 4·dt every four ticks, so all four methods do the same work. Tests measure the order of each method (halving dt divides the error by 2, 2, 4 and 16), check that the symplectic methods keep the energy bounded for a thousand periods, and check that Verlet keeps the orbit closed while Euler lets the planet escape.
 - **N-Body (02).** Every body pulls on every other with softened Newtonian gravity, stepped with Velocity Verlet. Brute force visits each pair once and applies Newton's third law, so momentum is conserved to rounding error. Barnes-Hut builds a quadtree in flat, reused arrays and lets a far group of bodies pull as one mass at its centre of mass: with 4000 stars it computes a fraction of the 8 million pair interactions, and the panel shows the force error against the direct sum as the opening angle θ grows. Orbits are predicted by stepping a copy of the system ahead, and right clicking a body redraws everything relative to it, so a moon's wiggle around the sun becomes a closed loop around its planet. Left drag slings new bodies in. Tests check that a circular orbit stays circular for 100 periods, that the figure-eight choreography returns to its start after one period, that Barnes-Hut with θ = 0 equals the direct sum and its error shrinks with θ, and that the prediction matches what the simulation then does.
 - **Rigid bodies (03).** A 2D rigid body solver written from scratch, running next to Unity Physics 2D (Box2D) with the same bodies, masses and iteration count. Sweep and prune on x finds candidate pairs; the separating axis test and edge clipping give up to two contact points with feature ids; sequential impulses solve them with Coulomb friction, restitution and Baumgarte position correction. Contact impulses carry over between steps (warm starting), matched by feature id and, when equal-width boxes make the id flicker between a clipped and an unclipped corner, by position. With warm starting a tower of 16 boxes stands with 10 iterations; without it the same tower sinks and falls. Tests check the contact geometry, momentum conservation, that the pyramid stands, that balls bounce back to e² of their drop, that only boxes with friction below tan 25° slide down the ramp, and that runs are deterministic.
+- **Cloth and ropes (04).** The same cloth three times, solved on positions by Verlet with Jakobsen relaxation, PBD and XPBD, coloured by strain. PBD's stiffness k is the share of the error fixed per iteration, so the cloth gets stiffer with more iterations (5 iterations stretch it 13 %, 40 iterations 2.7 %). XPBD adds a Lagrange multiplier and a compliance α per link, so the stretch stays at 2.45 % whatever the iteration count: a link is a spring of stiffness 1/α. A heavy rope shows Macklin's small steps: 10 substeps of one iteration stretch it 10 times less than 10 iterations of one step, for the same cost. Wind, a knife (right drag) and tearing act on the three columns at once. Tests check the spring law Δ = m·g·α exactly, both iteration behaviours, that XPBD with α = 0 equals Verlet, substeps against iterations, tearing, the knife and the ball collision.
 - **Modular project.** Each demo is its own assembly (`.asmdef`) and namespace. Demos only depend on `PhysicsSim.Shared`, never on each other. The simulation core of each demo is plain C# with no Unity objects, so the EditMode tests run it directly.
 - **Scenes built from code.** A demo is a MonoBehaviour marked `[DemoScene("Name")]`. **Lab → Rebuild scenes and build settings** creates its scene and adds it to the build profile, so no scene is edited by hand.
 - **Tested and built automatically.** EditMode tests run on every push with GitHub Actions ([GameCI](https://game.ci)). Pushes to `main` build the WebGL player and publish it to GitHub Pages.
@@ -58,6 +61,7 @@ Window → General → Test Runner → EditMode → Run All.
 | `PhysicsSim.Integrators.Tests` | Every method follows the exact spring with a small step; the order of convergence of each method; Explicit Euler gains energy every step; semi-implicit Euler and Verlet keep it bounded for 1000 periods; RK4 loses it slowly; Verlet keeps the orbit between periapsis and apoapsis while Euler lets it escape; the wide pendulum swing keeps its energy; force evaluations per step; determinism |
 | `PhysicsSim.NBody.Tests` | A circular orbit stays circular for 100 periods; brute force conserves momentum to rounding error; the solar system keeps its energy; the figure eight returns to its start after one period; Barnes-Hut with θ = 0 is the direct sum, its error shrinks with θ, and it needs far fewer interactions; the tree root holds the total mass at the centre of mass; overlapping bodies do not break the tree; the prediction matches the simulation; the moon stays with its planet |
 | `PhysicsSim.RigidBodies.Tests` | Polygon inertia matches the box formula; box-on-box gives two contact points with the right normal and depth; separated shapes do not collide; a circle on a corner is pushed away from the corner; the normal always points from A to B; a free collision conserves momentum; a box comes to rest flat; the pyramid stands; without warm starting the tower falls; balls bounce back to e² of their height; only boxes with μ < tan θ slide; a random pile settles; determinism; the grab spring |
+| `PhysicsSim.Cloth.Tests` | An XPBD link is a spring of stiffness 1/α (Δ = m·g·α); PBD gets stiffer with more iterations; XPBD stretch does not depend on them; XPBD with α = 0 equals Verlet with relaxation; substeps beat iterations on a heavy rope; pinned particles never move; pulling too far tears; the knife cuts exactly the links it crosses; the cloth never enters the ball; a big time step does not explode |
 
 ## Project structure
 
@@ -73,6 +77,7 @@ Project/                        Unity project
     01_Integrators/             One folder per demo: Scripts/Core (plain C#), Scripts, Scenes, Tests
     02_NBody/
     03_RigidBodies/
+    04_Cloth/
 Documentacion/                  Study notes for each demo (Spanish)
 docs/media/                     Screenshots for this README
 ```
@@ -81,6 +86,7 @@ docs/media/                     Screenshots for this README
 
 - Glenn Fiedler, [Integration Basics](https://gafferongames.com/post/integration_basics/) (Gaffer On Games): demo 01.
 - Hairer, Lubich and Wanner, *Geometric Numerical Integration* (Springer, 2006): why symplectic methods keep the energy bounded, demo 01.
+- Thomas Jakobsen, "Advanced Character Physics" (GDC 2001); Müller et al., "Position Based Dynamics" (2007); Macklin, Müller and Chentanez, "XPBD" (2016); Macklin et al., "Small Steps in Physics Simulation" (2019): demo 04.
 - Erin Catto, "Fast and Simple Physics using Sequential Impulses" (GDC 2006) and Box2D Lite: demo 03.
 - Barnes and Hut, "A hierarchical O(N log N) force-calculation algorithm", *Nature* 324 (1986): demo 02.
 - Chenciner and Montgomery, "A remarkable periodic solution of the three-body problem in the case of equal masses", *Annals of Mathematics* 152 (2000): the figure-eight orbit of demo 02.

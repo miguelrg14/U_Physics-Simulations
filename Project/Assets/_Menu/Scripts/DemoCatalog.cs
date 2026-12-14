@@ -79,8 +79,18 @@ namespace PhysicsSim.Menu
                 "Sebastian Lague, \"Object Placement with Physics\""),
 
             new DemoInfo("04", "Cloth & Ropes", "Verlet · PBD · XPBD", Deformables,
-                "Cloth and ropes built from particles and distance constraints, with wind and tearing.",
-                null, null, null, "Sebastian Lague, \"Cloth and IK Test\"; Müller et al., \"Position Based Dynamics\""),
+                "The same cloth solved three ways, Verlet with relaxation, PBD and XPBD, with wind, a knife and tearing.",
+                "CL_ClothRopes",
+                new[] { "Right panel: scenario, iterations, substeps, PBD stiffness, XPBD compliance, wind and tearing",
+                        "Left drag: pull the cloth or move the ball  ·  Right drag: cut",
+                        "Every action happens in all three columns at once  ·  Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "Move the iteration slider: the PBD cloth sags more or less, because its k is the share of the error fixed " +
+                "per iteration. The XPBD cloth keeps its stretch: its compliance is a material property, 1 / stiffness in " +
+                "m/N. On the heavy rope, 10 iterations of one step stretch it far more than 10 substeps of one iteration " +
+                "each, for the same cost.",
+                "Jakobsen, \"Advanced Character Physics\" (2001); Müller et al., \"Position Based Dynamics\" (2007); " +
+                "Macklin et al., \"XPBD\" (2016) and \"Small Steps in Physics Simulation\" (2019); Sebastian Lague, \"Cloth and IK Test\""),
 
             new DemoInfo("05", "Soft Bodies", "XPBD · Shape Matching", Deformables,
                 "Squishy bodies that keep their shape, with stiffness that does not depend on the time step.",
