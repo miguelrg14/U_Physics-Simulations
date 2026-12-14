@@ -65,8 +65,18 @@ namespace PhysicsSim.Menu
                 "Chenciner & Montgomery (2000), the figure-eight orbit"),
 
             new DemoInfo("03", "Rigid Bodies · Impulses", "Rigid Body Dynamics", Foundations,
-                "A 2D rigid body solver written from scratch (collision detection, impulses, friction), next to PhysX.",
-                null, null, null, "Sebastian Lague, \"Object Placement with Physics\"; Erin Catto, Box2D talks"),
+                "A 2D rigid body solver written from scratch (collision detection, impulses, friction), side by side with Unity's own 2D physics.",
+                "RB_Impulses",
+                new[] { "Right panel: scenario, iterations, warm starting, impulse clamping and position correction",
+                        "Left drag: pull a body (on either side)  ·  Right click: drop a box, circle or hexagon",
+                        "Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "Left is this solver, right is Unity Physics 2D (Box2D) with the same bodies, masses and iteration count. " +
+                "Turn off warm starting on the tower: without last step's impulses as a starting point, 10 iterations are " +
+                "not enough and it sinks and sways. Turn off clamping of the accumulated impulse and stacks jitter. On the " +
+                "ramp only the boxes whose friction is below tan 25° ≈ 0.47 slide; the balls bounce back to e² of their height.",
+                "Erin Catto, \"Fast and Simple Physics using Sequential Impulses\" (GDC 2006) and Box2D Lite; " +
+                "Sebastian Lague, \"Object Placement with Physics\""),
 
             new DemoInfo("04", "Cloth & Ropes", "Verlet · PBD · XPBD", Deformables,
                 "Cloth and ropes built from particles and distance constraints, with wind and tearing.",

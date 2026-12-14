@@ -168,6 +168,24 @@ namespace PhysicsSim.Shared
             }
         }
 
+        /// <summary> Filled convex polygon (triangle fan from the first point); culling is off, so winding does not matter </summary>
+        public void ConvexPolygon(IReadOnlyList<Vector3> points, Color color)
+        {
+            if (points.Count < 3) return;
+            int start = vertices.Count;
+            for (int i = 0; i < points.Count; i++)
+            {
+                vertices.Add(points[i]);
+                colors.Add(color);
+            }
+            for (int i = 1; i < points.Count - 1; i++)
+            {
+                triangles.Add(start);
+                triangles.Add(start + i);
+                triangles.Add(start + i + 1);
+            }
+        }
+
         public void FillRect(Rect rect, Color color, float z = 0f)
         {
             int start = vertices.Count;

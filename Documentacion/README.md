@@ -21,7 +21,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 |---|------|------------|---------------|
 | 01 ✅ | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
 | 02 ✅ | N-Body | Lague, *Solar System* (`R36`); Barnes & Hut | Predicción de órbitas, marco de referencia, Barnes-Hut contra O(n²), figura en ocho |
-| 03 | Cuerpos rígidos | Lague, *Object Placement with Physics* (`R25`); Catto (Box2D) | Solver 2D propio de impulsos, comparado con PhysX |
+| 03 ✅ | Cuerpos rígidos | Catto (Box2D Lite, GDC 2006); Lague, *Object Placement with Physics* (`R25`) | Solver 2D propio de impulsos, lado a lado con Unity Physics 2D |
 | 04 | Tela y cuerdas | Lague, *Cloth and IK Test* (`R05`); Müller (PBD) | Verlet → PBD → XPBD, desgarro, viento |
 | 05 | Cuerpos blandos | Macklin et al. (XPBD) | Shape matching, rigidez independiente del dt |
 | 06 | Fluido SPH 2D | Lague, *Fluid-Sim* (`R16`) | CPU y luego GPU, spatial hash, tests de densidad |
@@ -33,3 +33,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 
 - [01 · Integradores](01_Integrators.md)
 - [02 · N-Body](02_NBody.md)
+- [03 · Cuerpos rígidos](03_RigidBodies.md)
