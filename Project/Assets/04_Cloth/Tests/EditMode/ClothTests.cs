@@ -9,13 +9,15 @@ namespace PhysicsSim.Cloth.Tests
         const float Dt = 1f / 60f;
 
         static ClothSim Settled(ClothScenario scenario, ClothMethod method, int iterations, int substeps = 1,
-                                float stiffness = 1f, float compliance = 0f, float seconds = 6f)
+                                float stiffness = 1f, float compliance = 0f, float seconds = 6f, bool ball = true)
         {
             var sim = new ClothSim
             {
                 Method = method, Iterations = iterations, Substeps = substeps, Stiffness = stiffness, Compliance = compliance,
             };
             ClothScenarios.Load(sim, scenario, 0f);
+            // Without the ball the whole weight hangs from the links, which is what the stiffness tests measure
+            sim.ObstacleEnabled &= ball;
             for (int i = 0; i < (int)(seconds * 60); i++) sim.Step(Dt);
             return sim;
         }
@@ -35,16 +37,16 @@ namespace PhysicsSim.Cloth.Tests
         [Test]
         public void PbdGetsStifferWithMoreIterations()
         {
-            float few = Settled(ClothScenario.Cloth, ClothMethod.PBD, 5, stiffness: 0.05f).Stretch();
-            float many = Settled(ClothScenario.Cloth, ClothMethod.PBD, 40, stiffness: 0.05f).Stretch();
+            float few = Settled(ClothScenario.Cloth, ClothMethod.PBD, 5, stiffness: 0.05f, ball: false).Stretch();
+            float many = Settled(ClothScenario.Cloth, ClothMethod.PBD, 40, stiffness: 0.05f, ball: false).Stretch();
             Assert.Greater(few, 3f * many, $"5 iterations {few:P2}, 40 iterations {many:P2}");
         }
 
         [Test]
         public void XpbdStiffnessDoesNotDependOnTheIterationCount()
         {
-            float few = Settled(ClothScenario.Cloth, ClothMethod.XPBD, 5, compliance: 0.005f).Stretch();
-            float many = Settled(ClothScenario.Cloth, ClothMethod.XPBD, 40, compliance: 0.005f).Stretch();
+            float few = Settled(ClothScenario.Cloth, ClothMethod.XPBD, 5, compliance: 0.005f, ball: false).Stretch();
+            float many = Settled(ClothScenario.Cloth, ClothMethod.XPBD, 40, compliance: 0.005f, ball: false).Stretch();
             Assert.Greater(many, 0.01f, "visibly elastic");
             Assert.AreEqual(many, few, 0.05f * many, $"5 iterations {few:P2}, 40 iterations {many:P2}");
         }
