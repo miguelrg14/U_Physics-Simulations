@@ -1,0 +1,18 @@
+{
+    "name": "PhysicsSim.FluidPlanet",
+    "rootNamespace": "PhysicsSim.FluidPlanet",
+    "references": [
+        "PhysicsSim.Shared",
+        "PhysicsSim.Fluid3D",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

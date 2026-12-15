@@ -32,5 +32,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/08_Smoke/Scenes/SM_Smoke.unity
     guid: 808fe09d4c31687408b7d2e048090e44
+  - enabled: 1
+    path: Assets/09_FluidPlanet/Scenes/FL_FluidPlanet.unity
+    guid: 7f7155f1c20d5084096fbdb043f761da
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

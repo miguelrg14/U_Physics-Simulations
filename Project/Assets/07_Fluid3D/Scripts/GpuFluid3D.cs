@@ -118,7 +118,7 @@ namespace PhysicsSim.Fluid3D
             shader.SetInt("NumCells", numCells);
             shader.SetInt("NumBlocks", numBlocks);
             shader.SetInts("GridDims", gridDims.x, gridDims.y, gridDims.z);
-            shader.SetVector("GridOrigin", new Vector3(-0.5f * MaxBox.x, 0f, -0.5f * MaxBox.z));
+            shader.SetVector("GridOrigin", new Vector3(-0.5f * MaxBox.x, s.BoxBottom, -0.5f * MaxBox.z));
             shader.SetFloat("H", h);
             shader.SetFloat("K2", 15f / (2f * pi * Mathf.Pow(h, 5)));
             shader.SetFloat("K2D", 15f / (pi * Mathf.Pow(h, 5)));
@@ -132,8 +132,12 @@ namespace PhysicsSim.Fluid3D
             shader.SetFloat("Gravity", s.Gravity);
             shader.SetFloat("WallBounce", s.WallBounce);
             shader.SetFloat("DeltaTime", dt);
-            shader.SetVector("BoxMin", new Vector3(-0.5f * s.BoxX, 0f, -0.5f * s.BoxZ));
-            shader.SetVector("BoxMax", new Vector3(0.5f * s.BoxX, s.BoxY, 0.5f * s.BoxZ));
+            shader.SetVector("BoxMin", new Vector3(-0.5f * s.BoxX, s.BoxBottom, -0.5f * s.BoxZ));
+            shader.SetVector("BoxMax", new Vector3(0.5f * s.BoxX, s.BoxBottom + s.BoxY, 0.5f * s.BoxZ));
+            shader.SetInt("RadialGravity", s.RadialGravity ? 1 : 0);
+            shader.SetInt("PlanetEnabled", s.Planet != null ? 1 : 0);
+            shader.SetFloat("PlanetRadius", s.Planet?.Radius ?? 1f);
+            shader.SetFloat("PlanetAmplitude", s.Planet?.Amplitude ?? 0f);
             shader.SetVector("InteractionPoint", InteractionPoint);
             shader.SetFloat("InteractionStrength", InteractionStrength);
             shader.SetFloat("InteractionRadius", InteractionRadius);

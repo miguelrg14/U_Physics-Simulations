@@ -41,6 +41,45 @@ float3 BoxMin;
 float3 BoxMax;
 float3 InteractionPoint;
 float InteractionStrength, InteractionRadius;
+int RadialGravity;
+int PlanetEnabled;
+float PlanetRadius, PlanetAmplitude;
+
+// Same formulas as PlanetSdf.cs and Sph3DReference.GravityAt
+float PlanetHeight(float3 d)
+{
+    float continents = sin(2.6 * d.x + 1.3) * sin(2.2 * d.y + 0.4) * sin(2.8 * d.z + 2.1);
+    float ranges = sin(5.3 * d.x + 4.1 * d.z + 0.7) * cos(4.6 * d.y - 1.1);
+    float hills = sin(9.1 * d.y + 7.3 * d.x + 2.2) * sin(8.7 * d.z - 1.9);
+    return PlanetAmplitude * (0.9 * continents + 0.2 * ranges + 0.075 * hills);
+}
+
+float PlanetDistance(float3 p)
+{
+    float r = length(p);
+    if (r < 1e-5) return -PlanetRadius;
+    return r - (PlanetRadius + PlanetHeight(p / r));
+}
+
+float3 PlanetNormal(float3 p)
+{
+    const float e = 1e-3;
+    float3 g = float3(PlanetDistance(p + float3(e, 0, 0)) - PlanetDistance(p - float3(e, 0, 0)),
+                      PlanetDistance(p + float3(0, e, 0)) - PlanetDistance(p - float3(0, e, 0)),
+                      PlanetDistance(p + float3(0, 0, e)) - PlanetDistance(p - float3(0, 0, e)));
+    float len = length(g);
+    return len > 1e-12 ? g / len : float3(0, 1, 0);
+}
+
+float3 GravityAt(float3 p)
+{
+    if (RadialGravity == 0) return float3(0, Gravity, 0);
+    float r = length(p);
+    if (r < 1e-4) return 0;
+    float surface = PlanetEnabled != 0 ? PlanetRadius : 1;
+    float s = surface / r;
+    return p * (Gravity * min(1, s * s) / r);
+}
 
 int3 CellCoord(float3 p)
 {
@@ -202,7 +241,8 @@ void ComputeForces(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    a.y += Gravity;
+    float3 gravity = GravityAt(p);
+    a += gravity;
     if (InteractionStrength != 0)
     {
         float3 d = InteractionPoint - p;
@@ -212,7 +252,7 @@ void ComputeForces(uint3 id : SV_DispatchThreadID)
             float falloff = 1 - dist / InteractionRadius;
             if (dist > 1e-6) a += d / dist * InteractionStrength * falloff;
             a -= v * falloff * 2;
-            if (InteractionStrength > 0) a.y -= Gravity * falloff;
+            if (InteractionStrength > 0) a -= gravity * falloff;
         }
     }
     NewVelocities[i] = v + a * DeltaTime;
@@ -230,6 +270,18 @@ void Integrate(uint3 id : SV_DispatchThreadID)
     {
         if (p[k] < BoxMin[k]) { p[k] = BoxMin[k]; if (v[k] < 0) v[k] *= -WallBounce; }
         if (p[k] > BoxMax[k]) { p[k] = BoxMax[k]; if (v[k] > 0) v[k] *= -WallBounce; }
+    }
+    if (PlanetEnabled != 0)
+    {
+        // Into the ground: back out along the SDF gradient, and drop the inward speed
+        float d = PlanetDistance(p);
+        if (d < 0)
+        {
+            float3 n = PlanetNormal(p);
+            p -= n * d;
+            float vn = dot(v, n);
+            if (vn < 0) v -= (1 + WallBounce) * vn * n;
+        }
     }
     Positions[i] = p;
     Velocities[i] = v;

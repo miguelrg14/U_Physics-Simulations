@@ -28,8 +28,7 @@ namespace PhysicsSim.Fluid3D
         float waveAmplitude = 0.12f, wavePeriod = 2.5f, waveTime;
         string error;
 
-        Material particleMaterial;
-        MaterialPropertyBlock properties;
+        ParticleRenderer3D particles;
         ShapeBatch shapes;
         OrbitCamera orbit;
         Camera cam;
@@ -61,10 +60,7 @@ namespace PhysicsSim.Fluid3D
                 error = "This device does not support compute shaders.";
                 return;
             }
-            var shader = Shader.Find("Hidden/PhysicsSim/Particles3D");
-            if (shader == null) shader = Resources.Load<Shader>("PhysicsSim-Particles3D");
-            particleMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-            properties = new MaterialPropertyBlock();
+            particles = new ParticleRenderer3D { Radius = Spacing * 0.6f };
             fluid = new GpuFluid3D(settings, Capacity, MaxBox);
             Load(scenario);
         }
@@ -73,7 +69,7 @@ namespace PhysicsSim.Fluid3D
         {
             fluid?.Dispose();
             shapes?.Dispose();
-            if (particleMaterial != null) Destroy(particleMaterial);
+            particles?.Dispose();
         }
 
         void Load(Scenario value)
@@ -183,25 +179,9 @@ namespace PhysicsSim.Fluid3D
             }
             shapes.Render();
 
-            if (fluid == null || fluid.Count == 0) return;
-            properties.SetBuffer("Positions", fluid.Positions);
-            properties.SetBuffer("Velocities", fluid.Velocities);
-            properties.SetBuffer("Densities", fluid.Densities);
-            properties.SetFloat("Radius", Spacing * 0.6f);
-            properties.SetFloat("MaxSpeed", 4f);
-            properties.SetFloat("RestDensity", settings.RestDensity);
-            properties.SetInt("ColorMode", (int)colorMode);
-            properties.SetColor("ColorSlow", new Color32(28, 80, 190, 255));
-            properties.SetColor("ColorMid", new Color32(60, 175, 225, 255));
-            properties.SetColor("ColorFast", new Color32(235, 248, 255, 255));
-            var parameters = new RenderParams(particleMaterial)
-            {
-                worldBounds = new Bounds(new Vector3(0f, MaxBox.y * 0.5f, 0f), MaxBox * 1.2f),
-                matProps = properties,
-                shadowCastingMode = ShadowCastingMode.Off,
-                receiveShadows = false,
-            };
-            Graphics.RenderPrimitives(parameters, MeshTopology.Triangles, 6, fluid.Count);
+            if (fluid == null) return;
+            particles.Mode = colorMode == ColorMode.Speed ? ParticleRenderer3D.ColorMode.Speed : ParticleRenderer3D.ColorMode.Density;
+            particles.Draw(fluid, new Bounds(new Vector3(0f, MaxBox.y * 0.5f, 0f), MaxBox * 1.2f));
         }
 
         void DrawBox()

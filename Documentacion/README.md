@@ -27,7 +27,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 06 ✅ | Fluido SPH 2D | Müller 2003; Clavet 2005; Lague, *Fluid-Sim* (`R16`) | CPU con rejilla densa por counting sort, Parallel.For, tests de kernels y densidad |
 | 07 ✅ | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, impostores de esfera, tests GPU contra CPU |
 | 08 ✅ | Humo en rejilla | Stam 1999; Fedkiw 2001; Lague, *Smoke-Simulation* (`R35`) | Rejilla MAC, advección semi-lagrangiana RK2, Jacobi / Gauss-Seidel / SOR rojo-negro, vorticidad |
-| 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`) | Proyecto final: SPH + gravedad radial + SDF |
+| 09 ✅ | Planeta fluido | Lague, *Fluid-Planet* (`R15`); Quilez (SDF) | SPH en GPU de la 07 + gravedad radial 1/r² + terreno SDF |
 
 ## Apuntes
 
@@ -39,3 +39,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [06 · Fluido SPH 2D](06_Fluid2D.md)
 - [08 · Humo en rejilla](08_Smoke.md)
 - [07 · Fluido SPH 3D en GPU](07_Fluid3D.md)
+- [09 · Planeta fluido](09_FluidPlanet.md)

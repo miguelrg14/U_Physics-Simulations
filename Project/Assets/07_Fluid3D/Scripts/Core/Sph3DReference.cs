@@ -44,6 +44,13 @@ namespace PhysicsSim.Fluid3D
         public float WallBounce = 0.2f;
         /// <summary> Box: x and z centred on 0, y from 0 up </summary>
         public float BoxX = 6f, BoxY = 4f, BoxZ = 3f;
+        /// <summary> Height of the box floor: 0 for a tank, −BoxY / 2 for a cube centred on the origin </summary>
+        public float BoxBottom = 0f;
+
+        /// <summary> Gravity toward the origin, Gravity · (PlanetRadius / r)², instead of along −y </summary>
+        public bool RadialGravity;
+        /// <summary> Solid planet at the origin; null for none </summary>
+        public PlanetSdf Planet;
 
         /// <summary> Density an interior particle of a cubic lattice measures: the rest density that keeps it in balance </summary>
         public static float LatticeDensity(float spacing, float h)
@@ -121,7 +128,7 @@ namespace PhysicsSim.Fluid3D
         int Cell(int i)
         {
             var s = Settings;
-            int cx = CellCoord(Px[i], -0.5f * s.BoxX, nx), cy = CellCoord(Py[i], 0f, ny), cz = CellCoord(Pz[i], -0.5f * s.BoxZ, nz);
+            int cx = CellCoord(Px[i], -0.5f * s.BoxX, nx), cy = CellCoord(Py[i], s.BoxBottom, ny), cz = CellCoord(Pz[i], -0.5f * s.BoxZ, nz);
             return (cz * ny + cy) * nx + cx;
         }
 
@@ -238,16 +245,17 @@ namespace PhysicsSim.Fluid3D
                     ax += (Vx[j] - Vx[i]) * v; ay += (Vy[j] - Vy[i]) * v; az += (Vz[j] - Vz[i]) * v;
                 }
             });
-            nvx[i] = Vx[i] + ax * dt;
-            nvy[i] = Vy[i] + (ay + Settings.Gravity) * dt;
-            nvz[i] = Vz[i] + az * dt;
+            var (gx, gy, gz) = GravityAt(xi, yi, zi);
+            nvx[i] = Vx[i] + (ax + gx) * dt;
+            nvy[i] = Vy[i] + (ay + gy) * dt;
+            nvz[i] = Vz[i] + (az + gz) * dt;
         }
 
         /// <summary> Calls back with the slot range of each of the 3 × 3 × 3 cells around a point; x-rows are contiguous </summary>
         void ForNeighbourCells(float x, float y, float z, Action<int, int> range)
         {
             var s = Settings;
-            int cx = CellCoord(x, -0.5f * s.BoxX, nx), cy = CellCoord(y, 0f, ny), cz = CellCoord(z, -0.5f * s.BoxZ, nz);
+            int cx = CellCoord(x, -0.5f * s.BoxX, nx), cy = CellCoord(y, s.BoxBottom, ny), cz = CellCoord(z, -0.5f * s.BoxZ, nz);
             int x0 = Math.Max(0, cx - 1), x1 = Math.Min(nx - 1, cx + 1);
             for (int gz = Math.Max(0, cz - 1); gz <= Math.Min(nz - 1, cz + 1); gz++)
             for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(ny - 1, cy + 1); gy++)
@@ -263,10 +271,36 @@ namespace PhysicsSim.Fluid3D
             float hx = 0.5f * s.BoxX, hz = 0.5f * s.BoxZ, b = s.WallBounce;
             if (Px[i] < -hx) { Px[i] = -hx; if (Vx[i] < 0) Vx[i] *= -b; }
             if (Px[i] > hx) { Px[i] = hx; if (Vx[i] > 0) Vx[i] *= -b; }
-            if (Py[i] < 0) { Py[i] = 0; if (Vy[i] < 0) Vy[i] *= -b; }
-            if (Py[i] > s.BoxY) { Py[i] = s.BoxY; if (Vy[i] > 0) Vy[i] *= -b; }
+            float bottom = s.BoxBottom, top = s.BoxBottom + s.BoxY;
+            if (Py[i] < bottom) { Py[i] = bottom; if (Vy[i] < 0) Vy[i] *= -b; }
+            if (Py[i] > top) { Py[i] = top; if (Vy[i] > 0) Vy[i] *= -b; }
+            if (s.Planet != null) CollidePlanet(i, s.Planet, b);
             if (Pz[i] < -hz) { Pz[i] = -hz; if (Vz[i] < 0) Vz[i] *= -b; }
             if (Pz[i] > hz) { Pz[i] = hz; if (Vz[i] > 0) Vz[i] *= -b; }
+        }
+
+        /// <summary> Uniform gravity along y, or radial toward the origin with the inverse square law outside the planet </summary>
+        public (float x, float y, float z) GravityAt(float x, float y, float z)
+        {
+            var s = Settings;
+            if (!s.RadialGravity) return (0f, s.Gravity, 0f);
+            float r = MathF.Sqrt(x * x + y * y + z * z);
+            if (r < 1e-4f) return (0f, 0f, 0f);
+            float surface = s.Planet != null ? s.Planet.Radius : 1f;
+            // Gravity is negative (pointing down), so this points toward the centre
+            float g = s.Gravity * MathF.Min(1f, (surface / r) * (surface / r)) / r;
+            return (x * g, y * g, z * g);
+        }
+
+        /// <summary> Pushes a particle that went into the ground back out along the SDF gradient and removes its inward speed </summary>
+        void CollidePlanet(int i, PlanetSdf planet, float bounce)
+        {
+            float d = planet.Distance(Px[i], Py[i], Pz[i]);
+            if (d >= 0f) return;
+            var (nx, ny, nz) = planet.Normal(Px[i], Py[i], Pz[i]);
+            Px[i] -= nx * d; Py[i] -= ny * d; Pz[i] -= nz * d;
+            float vn = Vx[i] * nx + Vy[i] * ny + Vz[i] * nz;
+            if (vn < 0) { Vx[i] -= (1f + bounce) * vn * nx; Vy[i] -= (1f + bounce) * vn * ny; Vz[i] -= (1f + bounce) * vn * nz; }
         }
 
         // ------------------------------------------------------------------ queries
@@ -296,6 +330,23 @@ namespace PhysicsSim.Fluid3D
                 if (Count >= Px.Length) return;
                 float j = spacing * 0.01f;
                 Add(x + ((float)random.NextDouble() - 0.5f) * j, y + ((float)random.NextDouble() - 0.5f) * j, z + ((float)random.NextDouble() - 0.5f) * j);
+            }
+        }
+
+        /// <summary> Fills a spherical shell around the origin on a cubic lattice, skipping points inside the planet </summary>
+        public void AddShell(float innerRadius, float outerRadius, float spacing, int seed = 1)
+        {
+            var random = new Random(seed);
+            float jitter = spacing * 0.01f;
+            for (float z = -outerRadius; z <= outerRadius; z += spacing)
+            for (float y = -outerRadius; y <= outerRadius; y += spacing)
+            for (float x = -outerRadius; x <= outerRadius; x += spacing)
+            {
+                float r = MathF.Sqrt(x * x + y * y + z * z);
+                if (r < innerRadius || r > outerRadius) continue;
+                if (Settings.Planet != null && Settings.Planet.Distance(x, y, z) < 0.5f * spacing) continue;
+                if (Count >= Px.Length) return;
+                Add(x + ((float)random.NextDouble() - 0.5f) * jitter, y + ((float)random.NextDouble() - 0.5f) * jitter, z + ((float)random.NextDouble() - 0.5f) * jitter);
             }
         }
     }

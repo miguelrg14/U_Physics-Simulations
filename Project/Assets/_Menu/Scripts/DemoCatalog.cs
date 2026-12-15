@@ -149,8 +149,17 @@ namespace PhysicsSim.Menu
                 "Robert Bridson, \"Fluid Simulation for Computer Graphics\"; Sebastian Lague, \"Smoke Simulation\""),
 
             new DemoInfo("09", "Fluid Planet", "SPH · SDF", Fluids,
-                "An ocean of particles held by the radial gravity of a planet with terrain.",
-                null, null, null, "Sebastian Lague, \"Fluid Planet\""),
+                "The GPU fluid of demo 07 around a planet: gravity toward the centre with the inverse square law, and terrain given by a signed distance function that the particles collide with.",
+                "FL_FluidPlanet",
+                new[] { "Right panel: scenario, surface gravity, terrain height and the fluid settings",
+                        "Left drag: pull the water  ·  Shift + left drag: push it",
+                        "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
+                        "Space: pause  ·  R: restart" },
+                "The water has no notion of up: every particle is pulled toward the centre, so it falls into the basins " +
+                "and leaves the mountains dry. Raise the terrain and new islands appear; fire the comet and watch the " +
+                "splash wrap around the planet. The ground is one formula (an SDF), so colliding is a sign check and a " +
+                "gradient, the same in C# and in the compute shader.",
+                "Inigo Quilez, \"Distance functions\"; Sebastian Lague, \"Coding Adventure: Simulating Fluids\" (fluid planet)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>
