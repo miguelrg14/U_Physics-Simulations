@@ -121,8 +121,18 @@ namespace PhysicsSim.Menu
                 "Sebastian Lague, \"Coding Adventure: Simulating Fluids\""),
 
             new DemoInfo("07", "Particle Fluid 3D", "SPH on the GPU", Fluids,
-                "A 3D SPH fluid in compute shaders with GPU sorting, rendered as a surface.",
-                null, null, null, "Sebastian Lague, \"Coding Adventure: Rendering Fluids\""),
+                "The SPH model of demo 06 in 3D and in compute shaders: a counting sort by grid cell on the GPU every substep, and particles drawn straight from the GPU buffers as shaded spheres.",
+                "FL_Fluid3D",
+                new[] { "Right panel: scenario, stiffness, viscosity, gravity and substeps",
+                        "Left drag: pull the fluid  ·  Shift + left drag: push it",
+                        "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
+                        "Space: pause  ·  R: restart" },
+                "Tens of thousands of particles, and the CPU never touches them after the first upload: the sort, the " +
+                "density, the forces and the drawing all read the same GPU buffers. Try the waves scenario, where the " +
+                "walls move in and out, and colour by density to see where the fluid is compressed. The tests run the " +
+                "same model in C# and check the GPU against it.",
+                "Müller, Charypar & Gross (2003); Clavet, Beaudoin & Poulin (2005); " +
+                "Sebastian Lague, \"Coding Adventure: Simulating Fluids\" and \"Rendering Fluids\""),
 
             new DemoInfo("08", "Smoke · Grid Fluid", "Stable Fluids", Fluids,
                 "An Eulerian fluid on a staggered grid: semi-Lagrangian advection, buoyancy, vorticity confinement and a pressure projection solved with Jacobi, Gauss-Seidel or SOR.",

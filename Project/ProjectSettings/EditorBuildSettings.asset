@@ -27,6 +27,9 @@ EditorBuildSettings:
     path: Assets/06_Fluid2D/Scenes/FL_Fluid2D.unity
     guid: 1efd4042d2a22a94481e94efa2076f0d
   - enabled: 1
+    path: Assets/07_Fluid3D/Scenes/FL_Fluid3D.unity
+    guid: 18db99117667672408a52dfd5605d1d7
+  - enabled: 1
     path: Assets/08_Smoke/Scenes/SM_Smoke.unity
     guid: 808fe09d4c31687408b7d2e048090e44
   m_configObjects:

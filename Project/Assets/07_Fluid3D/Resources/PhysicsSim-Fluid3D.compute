@@ -1,0 +1,236 @@
+// 3D SPH on the GPU: the same model as Sph3DReference (C#), one thread per particle or per cell.
+// Every substep: sort the particles by grid cell (counting sort: atomic count, two-level scan, scatter),
+// then density, forces and integration on the sorted arrays, so neighbours sit next to each other in memory.
+
+#pragma kernel ClearCounts
+#pragma kernel CountCells
+#pragma kernel ScanBlocks
+#pragma kernel ScanBlockSums
+#pragma kernel AddBlockOffsets
+#pragma kernel Scatter
+#pragma kernel ComputeDensity
+#pragma kernel ComputeForces
+#pragma kernel Integrate
+
+#define THREADS 256
+#define SCAN 1024
+
+RWStructuredBuffer<float3> Positions;
+RWStructuredBuffer<float3> Velocities;
+RWStructuredBuffer<float3> SortedPositions;
+RWStructuredBuffer<float3> SortedVelocities;
+RWStructuredBuffer<float3> NewVelocities;
+RWStructuredBuffer<float2> Densities;
+RWStructuredBuffer<uint> CellCount;
+RWStructuredBuffer<uint> CellStart;
+RWStructuredBuffer<uint> CellOf;
+RWStructuredBuffer<uint> Rank;
+RWStructuredBuffer<uint> BlockSums;
+
+uint ParticleCount;
+uint NumCells;
+uint NumBlocks;
+int3 GridDims;
+float3 GridOrigin;
+
+float H;
+// Kernel constants, precomputed on the CPU: Spiky² and its derivative, Spiky³ and its derivative, Poly6
+float K2, K2D, K3, K3D, K6;
+float RestDensity, Stiffness, NearStiffness, Viscosity, Gravity, WallBounce, DeltaTime;
+float3 BoxMin;
+float3 BoxMax;
+float3 InteractionPoint;
+float InteractionStrength, InteractionRadius;
+
+int3 CellCoord(float3 p)
+{
+    return clamp(int3(floor((p - GridOrigin) / H)), 0, GridDims - 1);
+}
+
+uint CellIndex(int3 c)
+{
+    return (uint)((c.z * GridDims.y + c.y) * GridDims.x + c.x);
+}
+
+// ---------------------------------------------------------------- counting sort
+
+[numthreads(THREADS, 1, 1)]
+void ClearCounts(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x < NumCells) CellCount[id.x] = 0;
+}
+
+[numthreads(THREADS, 1, 1)]
+void CountCells(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= ParticleCount) return;
+    uint cell = CellIndex(CellCoord(Positions[i]));
+    CellOf[i] = cell;
+    // The value before the add is this particle's slot inside its cell
+    uint rank;
+    InterlockedAdd(CellCount[cell], 1, rank);
+    Rank[i] = rank;
+}
+
+groupshared uint scanBuffer[2][SCAN];
+
+// Inclusive Hillis-Steele scan of up to 1024 values in group shared memory; returns the exclusive prefix
+uint ScanGroup(uint t, uint value)
+{
+    uint from = 0;
+    scanBuffer[0][t] = value;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint offset = 1; offset < SCAN; offset <<= 1)
+    {
+        uint to = 1 - from;
+        scanBuffer[to][t] = scanBuffer[from][t] + (t >= offset ? scanBuffer[from][t - offset] : 0);
+        GroupMemoryBarrierWithGroupSync();
+        from = to;
+    }
+    return scanBuffer[from][t] - value;
+}
+
+[numthreads(SCAN, 1, 1)]
+void ScanBlocks(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID)
+{
+    uint c = id.x;
+    uint value = c < NumCells ? CellCount[c] : 0;
+    uint prefix = ScanGroup(local.x, value);
+    if (c < NumCells) CellStart[c] = prefix;
+    if (local.x == SCAN - 1) BlockSums[group.x] = prefix + value;
+}
+
+[numthreads(SCAN, 1, 1)]
+void ScanBlockSums(uint3 local : SV_GroupThreadID)
+{
+    uint t = local.x;
+    uint value = t < NumBlocks ? BlockSums[t] : 0;
+    uint prefix = ScanGroup(t, value);
+    if (t < NumBlocks) BlockSums[t] = prefix;
+}
+
+[numthreads(THREADS, 1, 1)]
+void AddBlockOffsets(uint3 id : SV_DispatchThreadID)
+{
+    uint c = id.x;
+    if (c >= NumCells) return;
+    uint start = CellStart[c] + BlockSums[c / SCAN];
+    CellStart[c] = start;
+    if (c == NumCells - 1) CellStart[NumCells] = start + CellCount[c];
+}
+
+[numthreads(THREADS, 1, 1)]
+void Scatter(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= ParticleCount) return;
+    uint slot = CellStart[CellOf[i]] + Rank[i];
+    SortedPositions[slot] = Positions[i];
+    SortedVelocities[slot] = Velocities[i];
+}
+
+// ---------------------------------------------------------------- SPH
+
+[numthreads(THREADS, 1, 1)]
+void ComputeDensity(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= ParticleCount) return;
+    float3 p = Positions[i];
+    int3 c = CellCoord(p);
+    float h2 = H * H;
+    float density = 0, nearDensity = 0;
+    int x0 = max(0, c.x - 1), x1 = min(GridDims.x - 1, c.x + 1);
+    for (int z = max(0, c.z - 1); z <= min(GridDims.z - 1, c.z + 1); z++)
+    for (int y = max(0, c.y - 1); y <= min(GridDims.y - 1, c.y + 1); y++)
+    {
+        // A row of three cells along x is one contiguous run of the sorted arrays
+        uint row = CellIndex(int3(0, y, z));
+        uint end = CellStart[row + x1 + 1];
+        for (uint j = CellStart[row + x0]; j < end; j++)
+        {
+            float3 d = Positions[j] - p;
+            float r2 = dot(d, d);
+            if (r2 >= h2) continue;
+            float q = H - sqrt(r2);
+            density += K2 * q * q;
+            nearDensity += K3 * q * q * q;
+        }
+    }
+    Densities[i] = float2(density, nearDensity);
+}
+
+[numthreads(THREADS, 1, 1)]
+void ComputeForces(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= ParticleCount) return;
+    float3 p = Positions[i];
+    float3 v = Velocities[i];
+    float2 di = Densities[i];
+    float pi = Stiffness * (di.x - RestDensity) / (di.x * di.x);
+    float npi = NearStiffness * di.y / (di.y * di.y);
+    float3 a = 0;
+    int3 c = CellCoord(p);
+    float h2 = H * H;
+    int x0 = max(0, c.x - 1), x1 = min(GridDims.x - 1, c.x + 1);
+    for (int z = max(0, c.z - 1); z <= min(GridDims.z - 1, c.z + 1); z++)
+    for (int y = max(0, c.y - 1); y <= min(GridDims.y - 1, c.y + 1); y++)
+    {
+        uint row = CellIndex(int3(0, y, z));
+        uint end = CellStart[row + x1 + 1];
+        for (uint j = CellStart[row + x0]; j < end; j++)
+        {
+            if (j == i) continue;
+            float3 d = p - Positions[j];
+            float r2 = dot(d, d);
+            if (r2 >= h2) continue;
+            float r = sqrt(r2);
+            // Two particles on the same spot (both clamped into a corner): push them apart in opposite
+            // directions, or they would both get the same push and stay together forever
+            float3 dir = r > 1e-6 ? d / r : float3(i < j ? 1 : -1, 0, 0);
+            float q = H - r;
+            float2 dj = Densities[j];
+            float pj = Stiffness * (dj.x - RestDensity) / (dj.x * dj.x);
+            float npj = NearStiffness * dj.y / (dj.y * dj.y);
+            // a_i = −Σ (P_i/ρ_i² + P_j/ρ_j²) ∇W: equal and opposite for the pair
+            float pairForce = (pi + pj) * (-K2D * q) + (npi + npj) * (-K3D * q * q);
+            a -= pairForce * dir;
+            float w = H * H - r2;
+            a += (Velocities[j] - v) * (Viscosity * K6 * w * w * w);
+        }
+    }
+
+    a.y += Gravity;
+    if (InteractionStrength != 0)
+    {
+        float3 d = InteractionPoint - p;
+        float dist = length(d);
+        if (dist < InteractionRadius)
+        {
+            float falloff = 1 - dist / InteractionRadius;
+            if (dist > 1e-6) a += d / dist * InteractionStrength * falloff;
+            a -= v * falloff * 2;
+            if (InteractionStrength > 0) a.y -= Gravity * falloff;
+        }
+    }
+    NewVelocities[i] = v + a * DeltaTime;
+}
+
+[numthreads(THREADS, 1, 1)]
+void Integrate(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= ParticleCount) return;
+    float3 v = NewVelocities[i];
+    float3 p = Positions[i] + v * DeltaTime;
+    // Walls: clamp inside and reflect the outward velocity, losing most of it
+    [unroll] for (int k = 0; k < 3; k++)
+    {
+        if (p[k] < BoxMin[k]) { p[k] = BoxMin[k]; if (v[k] < 0) v[k] *= -WallBounce; }
+        if (p[k] > BoxMax[k]) { p[k] = BoxMax[k]; if (v[k] > 0) v[k] *= -WallBounce; }
+    }
+    Positions[i] = p;
+    Velocities[i] = v;
+}
