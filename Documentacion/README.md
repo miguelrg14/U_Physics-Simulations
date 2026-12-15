@@ -26,7 +26,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 05 ✅ | Cuerpos blandos | Müller (shape matching); Macklin (XPBD) | Gelatina, globos con presión y blobs; colisión entre anillos |
 | 06 ✅ | Fluido SPH 2D | Müller 2003; Clavet 2005; Lague, *Fluid-Sim* (`R16`) | CPU con rejilla densa por counting sort, Parallel.For, tests de kernels y densidad |
 | 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, render de superficie |
-| 08 | Humo en rejilla | Lague, *Smoke-Simulation* (`R35`); Stam | Advección, proyección (Jacobi vs Gauss-Seidel), vorticidad |
+| 08 ✅ | Humo en rejilla | Stam 1999; Fedkiw 2001; Lague, *Smoke-Simulation* (`R35`) | Rejilla MAC, advección semi-lagrangiana RK2, Jacobi / Gauss-Seidel / SOR rojo-negro, vorticidad |
 | 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`) | Proyecto final: SPH + gravedad radial + SDF |
 
 ## Apuntes
@@ -37,3 +37,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [04 · Tela y cuerdas](04_Cloth.md)
 - [05 · Cuerpos blandos](05_SoftBodies.md)
 - [06 · Fluido SPH 2D](06_Fluid2D.md)
+- [08 · Humo en rejilla](08_Smoke.md)

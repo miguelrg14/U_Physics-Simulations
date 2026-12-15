@@ -125,8 +125,18 @@ namespace PhysicsSim.Menu
                 null, null, null, "Sebastian Lague, \"Coding Adventure: Rendering Fluids\""),
 
             new DemoInfo("08", "Smoke · Grid Fluid", "Stable Fluids", Fluids,
-                "An Eulerian fluid on a grid: advection, pressure projection and vorticity.",
-                null, null, null, "Sebastian Lague, \"Smoke Simulation\"; Jos Stam, \"Stable Fluids\""),
+                "An Eulerian fluid on a staggered grid: semi-Lagrangian advection, buoyancy, vorticity confinement and a pressure projection solved with Jacobi, Gauss-Seidel or SOR.",
+                "SM_Smoke",
+                new[] { "Right panel: scenario, pressure solver and iterations, forces and view",
+                        "Left drag: stir and add smoke  ·  Right drag: move the obstacle (plume and wind tunnel)",
+                        "Space: pause  ·  R: restart",
+                        "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
+                "The projection is what makes it a fluid: it removes the divergence so nothing is created or lost. " +
+                "Compare the solvers with the same iterations on the chart of divergence removed per step: Gauss-Seidel " +
+                "beats Jacobi, and SOR only pays off with many iterations (try 150 or more); with few, its overshoot hurts. Turn vorticity confinement off and the curls fade into blur. " +
+                "In the wind tunnel, the cylinder sheds alternating vortices behind it.",
+                "Jos Stam, \"Stable Fluids\" (SIGGRAPH 1999); Fedkiw, Stam & Jensen, \"Visual Simulation of Smoke\" (2001); " +
+                "Robert Bridson, \"Fluid Simulation for Computer Graphics\"; Sebastian Lague, \"Smoke Simulation\""),
 
             new DemoInfo("09", "Fluid Planet", "SPH · SDF", Fluids,
                 "An ocean of particles held by the radial gravity of a planet with terrain.",

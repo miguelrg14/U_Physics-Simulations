@@ -21,7 +21,7 @@ Every demo starts from an idea I studied elsewhere, often one of Sebastian Lague
 | 05 | Shape matching · XPBD area constraint · point-in-ring collisions | Soft bodies: jelly, balloons, blobs | ✅ |
 | 06 | SPH · double density relaxation · uniform grid · Parallel.For | Particle fluid 2D | ✅ |
 | 07 | SPH in compute shaders | Particle fluid 3D | Planned |
-| 08 | Stable fluids | Smoke on a grid | Planned |
+| 08 | Stable Fluids · MAC grid · red-black Gauss-Seidel / SOR · vorticity confinement | Smoke on a grid | ✅ |
 | 09 | SPH · SDF | Fluid planet | Planned |
 
 Every demo has a help panel (**H**), a settings panel on the right, and **Esc** to return to the menu.
@@ -33,6 +33,8 @@ Every demo has a help panel (**H**), a settings panel on the right, and **Esc** 
 | ![The same pyramid of 78 boxes in this solver (left) and in Unity Physics 2D (right)](docs/media/03_rigidbodies.png) | ![The same cloth under Verlet, PBD and XPBD, coloured by stretch](docs/media/04_cloth.png) |
 | **05 · Soft Bodies** | **06 · Particle Fluid 2D** |
 | ![Jelly blocks, balloons and blobs resting in a box after sliding down two ramps](docs/media/05_softbodies.png) | ![A dam break of 2,484 SPH particles a few seconds in, coloured by speed](docs/media/06_fluid2d.png) |
+| **08 · Smoke** | |
+| ![A hot smoke plume curling around a round obstacle on a 160 × 90 grid](docs/media/08_smoke.png) | |
 
 ## Highlights
 
@@ -42,6 +44,7 @@ Every demo has a help panel (**H**), a settings panel on the right, and **Esc** 
 - **Cloth and ropes (04).** The same cloth three times, solved on positions by Verlet with Jakobsen relaxation, PBD and XPBD, coloured by strain. PBD's stiffness k is the share of the error fixed per iteration, so the cloth gets stiffer with more iterations (5 iterations stretch it 13 %, 40 iterations 2.7 %). XPBD adds a Lagrange multiplier and a compliance α per link, so the stretch stays at 2.45 % whatever the iteration count: a link is a spring of stiffness 1/α. A heavy rope shows Macklin's small steps: 10 substeps of one iteration stretch it 10 times less than 10 iterations of one step, for the same cost. Wind, a knife (right drag) and tearing act on the three columns at once. Tests check the spring law Δ = m·g·α exactly, both iteration behaviours, that XPBD with α = 0 equals Verlet, substeps against iterations, tearing, the knife and the ball collision.
 - **Soft bodies (05).** Bodies are closed rings of particles stepped with XPBD in 12 substeps of one iteration. Jelly uses shape matching (Müller 2005): the rotation that best fits the rest shape to the particles has a closed form in 2D, θ = atan2(Σ q × p, Σ q · p), and each particle is pulled toward its rotated rest position (drawn as a faint outline). Balloons keep an area instead, A = pressure · A₀, whose gradient pushes each particle along the perpendicular of the chord between its neighbours; an elastic skin lets them inflate. A particle that ends up inside another ring is pushed out through the nearest edge, and the edge's two particles move the other way, so momentum is conserved. Solving the ring always in the same order made a lone balloon roll away by itself; alternating the direction every substep fixed it (test). Tests also check the shoelace area, the recovered rotation, that full shape matching is rigid motion, momentum conservation, the pressure law, and that bodies barely overlap and come to rest in a pit of 18.
 - **Particle fluid 2D (06).** Smoothed particle hydrodynamics on the CPU. A dense grid with cells of the smoothing radius is rebuilt every substep by counting sort, so each neighbour search reads 3 × 3 contiguous runs (a test checks it finds exactly the brute force neighbours). Pressure comes from two densities (Clavet 2005): the usual one, against a rest density measured from the starting lattice so the water starts in balance, and a sharper "near" density that keeps particles from pairing up. Forces use the symmetric form −Σ (Pᵢ/ρᵢ² + Pⱼ/ρⱼ²) ∇W, so momentum is conserved. Density and force passes run with Parallel.For, deterministic because each particle writes only its own entries. 2,500 particles take about 7 ms per frame in the Mono player. Tests check that every kernel integrates to 1, the kernel derivatives, the grid, the balanced lattice, momentum conservation, that a dam break settles within 5 % of rest density, and that parallel and serial runs match bit for bit.
+- **Smoke (08).** An Eulerian fluid after Stam's Stable Fluids on a staggered (MAC) grid: u on vertical faces, v on horizontal faces, smoke and heat at cell centres. Each step adds buoyancy and vorticity confinement, projects, then advects everything semi-Lagrangian with a second-order backtrace, which stays stable at any time step (a test runs 60 cells per step). The projection solves the pressure Poisson equation with Jacobi, Gauss-Seidel or SOR, warm-started from the last frame. Gauss-Seidel and SOR sweep in red-black order, so each half sweep runs in parallel with no races. Measured on the same field: with 200 iterations SOR removes about 7× more divergence than Gauss-Seidel, but with few iterations its overshoot makes things worse, so Gauss-Seidel is the default. The panel shows divergence before and after, and the projection time.
 - **Modular project.** Each demo is its own assembly (`.asmdef`) and namespace. Demos only depend on `PhysicsSim.Shared`, never on each other. The simulation core of each demo is plain C# with no Unity objects, so the EditMode tests run it directly.
 - **Scenes built from code.** A demo is a MonoBehaviour marked `[DemoScene("Name")]`. **Lab → Rebuild scenes and build settings** creates its scene and adds it to the build profile, so no scene is edited by hand.
 - **Tested and built automatically.** EditMode tests run on every push with GitHub Actions ([GameCI](https://game.ci)). Pushes to `main` build the WebGL player and publish it to GitHub Pages.
@@ -68,6 +71,7 @@ Window → General → Test Runner → EditMode → Run All.
 | `PhysicsSim.Cloth.Tests` | An XPBD link is a spring of stiffness 1/α (Δ = m·g·α); PBD gets stiffer with more iterations; XPBD stretch does not depend on them; XPBD with α = 0 equals Verlet with relaxation; substeps beat iterations on a heavy rope; pinned particles never move; pulling too far tears; the knife cuts exactly the links it crosses; the cloth never enters the ball; a big time step does not explode |
 | `PhysicsSim.SoftBodies.Tests` | Shoelace area; shape matching recovers a rigid rotation exactly; full shape matching is rigid motion; shape matching conserves momentum; balloons keep their area under load; pressure inflates and deflates; a lone balloon does not roll away; nothing falls through the ground or leaves the box; bodies barely overlap and the pit comes to rest |
 | `PhysicsSim.Fluid2D.Tests` | Every kernel integrates to 1; kernel derivatives match finite differences; the grid finds exactly the brute force neighbours; a resting lattice is in balance; pair forces conserve momentum; a dam break settles within 5 % of rest density; no particle leaves the box or enters the obstacle; parallel and serial runs are identical |
+| `PhysicsSim.Smoke.Tests` | Enough SOR iterations remove the divergence; on smooth fields SOR beats Gauss-Seidel, which beats Jacobi; on noise with few iterations overrelaxation hurts; advection creates no new extremes even with huge steps; with no velocity advection changes nothing; hot smoke rises; nothing flows through a solid; bilinear sampling hits stored values |
 
 ## Project structure
 
@@ -86,6 +90,7 @@ Project/                        Unity project
     04_Cloth/
     05_SoftBodies/
     06_Fluid2D/
+    08_Smoke/
 Documentacion/                  Study notes for each demo (Spanish)
 docs/media/                     Screenshots for this README
 ```
@@ -97,6 +102,7 @@ docs/media/                     Screenshots for this README
 - Thomas Jakobsen, "Advanced Character Physics" (GDC 2001); Müller et al., "Position Based Dynamics" (2007); Macklin, Müller and Chentanez, "XPBD" (2016); Macklin et al., "Small Steps in Physics Simulation" (2019): demo 04.
 - Müller, Heidelberger, Teschner and Gross, "Meshless Deformations Based on Shape Matching" (SIGGRAPH 2005): demo 05.
 - Müller, Charypar and Gross, "Particle-Based Fluid Simulation for Interactive Applications" (SCA 2003); Clavet, Beaudoin and Poulin, "Particle-based Viscoelastic Fluid Simulation" (SCA 2005): demo 06.
+- Jos Stam, "Stable Fluids" (SIGGRAPH 1999); Fedkiw, Stam and Jensen, "Visual Simulation of Smoke" (SIGGRAPH 2001); Robert Bridson, *Fluid Simulation for Computer Graphics*: demo 08.
 - Erin Catto, "Fast and Simple Physics using Sequential Impulses" (GDC 2006) and Box2D Lite: demo 03.
 - Barnes and Hut, "A hierarchical O(N log N) force-calculation algorithm", *Nature* 324 (1986): demo 02.
 - Chenciner and Montgomery, "A remarkable periodic solution of the three-body problem in the case of equal masses", *Annals of Mathematics* 152 (2000): the figure-eight orbit of demo 02.
