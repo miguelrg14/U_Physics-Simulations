@@ -1,6 +1,6 @@
 // Miguel Rodríguez Gallego
 using System;
-using System.Threading.Tasks;
+using PhysicsSim.Shared;
 
 namespace PhysicsSim.Fluid3D
 {
@@ -194,7 +194,7 @@ namespace PhysicsSim.Fluid3D
 
         void Run(Action<int> body)
         {
-            if (Parallel) System.Threading.Tasks.Parallel.For(0, Count, body);
+            if (Parallel) Threads.For(0, Count, body);
             else for (int i = 0; i < Count; i++) body(i);
         }
 

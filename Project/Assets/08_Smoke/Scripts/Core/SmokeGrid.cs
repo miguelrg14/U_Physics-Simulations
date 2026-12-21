@@ -1,6 +1,6 @@
 // Miguel Rodríguez Gallego
 using System;
-using System.Threading.Tasks;
+using PhysicsSim.Shared;
 
 namespace PhysicsSim.Smoke
 {
@@ -117,7 +117,7 @@ namespace PhysicsSim.Smoke
         void ApplyForces(float dt)
         {
             // Buoyancy on v faces: hot smoke rises, dense smoke sinks (averaged from the two cells sharing the face)
-            Parallel.For(1, Height, j =>
+            Threads.For(1, Height, j =>
             {
                 for (int i = 0; i < Width; i++)
                 {
@@ -138,7 +138,7 @@ namespace PhysicsSim.Smoke
         {
             var curl = pressureOld; // scratch: the projection overwrites it anyway
             float h = CellSize;
-            Parallel.For(0, Height, j =>
+            Threads.For(0, Height, j =>
             {
                 for (int i = 0; i < Width; i++)
                 {
@@ -148,7 +148,7 @@ namespace PhysicsSim.Smoke
                     curl[Index(i, j)] = dvdx - dudy;
                 }
             });
-            Parallel.For(1, Height - 1, j =>
+            Threads.For(1, Height - 1, j =>
             {
                 for (int i = 1; i < Width - 1; i++)
                 {
@@ -214,7 +214,7 @@ namespace PhysicsSim.Smoke
                     for (int it = 0; it < PressureIterations; it++)
                     {
                         Array.Copy(Pressure, pressureOld, Pressure.Length);
-                        Parallel.For(0, Height, j =>
+                        Threads.For(0, Height, j =>
                         {
                             for (int i = 0; i < Width; i++) Relax(i, j, pressureOld, Pressure, h2, 1f);
                         });
@@ -228,7 +228,7 @@ namespace PhysicsSim.Smoke
                     for (int colour = 0; colour < 2; colour++)
                     {
                         int parity = colour;
-                        Parallel.For(0, Height, j =>
+                        Threads.For(0, Height, j =>
                         {
                             for (int i = (j + parity) & 1; i < Width; i += 2) Relax(i, j, Pressure, Pressure, h2, omega);
                         });
@@ -270,7 +270,7 @@ namespace PhysicsSim.Smoke
         void Advect(float dt)
         {
             float steps = dt / CellSize; // velocity in cells per second times dt
-            Parallel.For(0, Height, j =>
+            Threads.For(0, Height, j =>
             {
                 for (int i = 0; i <= Width; i++)
                 {
@@ -279,7 +279,7 @@ namespace PhysicsSim.Smoke
                     u2[IndexU(i, j)] = SampleU(bx, by);
                 }
             });
-            Parallel.For(0, Height + 1, j =>
+            Threads.For(0, Height + 1, j =>
             {
                 for (int i = 0; i < Width; i++)
                 {
@@ -289,7 +289,7 @@ namespace PhysicsSim.Smoke
                 }
             });
             float keep = MathF.Max(0f, 1f - Dissipation * dt);
-            Parallel.For(0, Height, j =>
+            Threads.For(0, Height, j =>
             {
                 for (int i = 0; i < Width; i++)
                 {

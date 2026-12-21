@@ -57,7 +57,7 @@ namespace PhysicsSim.Fluid3D
 
             if (!GpuFluid3D.Supported)
             {
-                error = "This device does not support compute shaders.";
+                error = "This fluid runs in compute shaders, which web builds and some devices do not have. Open the project in Unity or make a desktop build to see it.";
                 return;
             }
             particles = new ParticleRenderer3D { Radius = Spacing * 0.6f };

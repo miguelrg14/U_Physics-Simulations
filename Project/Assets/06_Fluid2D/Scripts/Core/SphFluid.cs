@@ -1,6 +1,6 @@
 // Miguel Rodríguez Gallego
 using System;
-using System.Threading.Tasks;
+using PhysicsSim.Shared;
 
 namespace PhysicsSim.Fluid2D
 {
@@ -109,10 +109,10 @@ namespace PhysicsSim.Fluid2D
             grid.Configure(MinX, MinY, MaxX, MaxY, SmoothingRadius);
             grid.Build(x, y, Count);
 
-            if (Parallel) System.Threading.Tasks.Parallel.For(0, Count, ComputeDensity);
+            if (Parallel) Threads.For(0, Count, ComputeDensity);
             else for (int i = 0; i < Count; i++) ComputeDensity(i);
 
-            if (Parallel) System.Threading.Tasks.Parallel.For(0, Count, ComputeAcceleration);
+            if (Parallel) Threads.For(0, Count, ComputeAcceleration);
             else for (int i = 0; i < Count; i++) ComputeAcceleration(i);
 
             for (int i = 0; i < Count; i++)
