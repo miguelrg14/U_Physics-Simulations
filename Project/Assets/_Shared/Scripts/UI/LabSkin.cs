@@ -35,7 +35,8 @@ namespace PhysicsSim.Shared
             skin.hideFlags = HideFlags.HideAndDontSave;
 #if UNITY_WEBGL && !UNITY_EDITOR
             // The default font borrows bullets, minus signs and dashes from the system, and a browser has none to lend
-            skin.font = Resources.Load<Font>("WebFont-Inter");
+            // Unity's own skin gets it too: text drawn before this one is set uses that
+            GUI.skin.font = skin.font = Resources.Load<Font>("WebFont-Inter");
 #endif
             int S(float v) => Mathf.Max(1, Mathf.RoundToInt(v * scale));
 
