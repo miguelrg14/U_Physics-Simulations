@@ -33,6 +33,10 @@ namespace PhysicsSim.Shared
 
             var skin = Object.Instantiate(GUI.skin);
             skin.hideFlags = HideFlags.HideAndDontSave;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The default font borrows bullets, minus signs and dashes from the system, and a browser has none to lend
+            skin.font = Resources.Load<Font>("WebFont-Inter");
+#endif
             int S(float v) => Mathf.Max(1, Mathf.RoundToInt(v * scale));
 
             // Buttons, also used by Toolbar and SelectionGrid ("on" is the selected option)
@@ -129,6 +133,16 @@ namespace PhysicsSim.Shared
             skin.label = new GUIStyle(skin.label) { fontSize = S(15), wordWrap = true, normal = { textColor = Text } };
 
             return skins[key] = skin;
+        }
+
+        /// <summary> A fixed-width system font, or null in a web build, where there are none: styles then keep the skin's font </summary>
+        public static Font Monospace(int size)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return null;
+#else
+            return Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Courier New", "Menlo", "monospace" }, size);
+#endif
         }
 
         /// <summary> Dark rounded panel with <paramref name="padding"/> pixels inside </summary>
