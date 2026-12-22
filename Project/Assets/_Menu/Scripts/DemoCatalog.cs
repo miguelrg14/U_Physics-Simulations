@@ -184,6 +184,17 @@ namespace PhysicsSim.Menu
                 "shows between polarised filters: close bands mean stress changing quickly, and they gather at the tip of a cut. In Beam, compare the " +
                 "tension at the root with the one beam theory gives, and make it longer until it falls under its own weight.",
                 "Tadahiko Kawai, \"New discrete models\" (1978); Bolander & Saito, \"Fracture analyses using spring networks\" (1998)"),
+
+            new DemoInfo("12", "Collision 3D", "GJK · EPA · Contact Manifolds · Soft Substeps", Foundations,
+                "Convex solids in 3D from the hull up: GJK and EPA find where they touch, faces are clipped into up to four contact points, and a solver in short soft substeps makes them stand, slide and roll. A second view shows GJK at work, step by step.",
+                "CO_Collision3D",
+                new[] { "Left click: throw a steel ball  ·  In Inside GJK: drag the yellow solid",
+                        "1-6: pile, wall, dominoes, arch, spin, inside GJK  ·  R: restart",
+                        "C: contacts  ·  T: tree of boxes  ·  Space: pause",
+                        "Right drag: orbit  ·  Wheel: zoom" },
+                "The arch stands with nothing between its stones; lower the friction and find where it stops. In Spin, three equal books turn about their three axes, " +
+                "and only the one about the middle axis keeps turning over. In Inside GJK, the two solids overlap when the origin gets inside their difference.",
+                "Gilbert, Johnson & Keerthi (1988); van den Bergen, \"Proximity Queries and Penetration Depth Computation\" (2001); Catto, \"Solver2D\" (2024)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>

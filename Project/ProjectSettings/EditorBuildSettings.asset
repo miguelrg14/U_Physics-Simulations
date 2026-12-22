@@ -41,5 +41,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/11_Fracture/Scenes/FR_Fracture.unity
     guid: 96f41815b4eec5348a56c93cd4c8d555
+  - enabled: 1
+    path: Assets/12_Collision3D/Scenes/CO_Collision3D.unity
+    guid: a7114b176128d7444bd22cc06ed0c0f4
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

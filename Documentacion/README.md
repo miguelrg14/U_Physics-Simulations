@@ -30,6 +30,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`); Quilez (SDF) | SPH en GPU de la 07 + gravedad radial 1/r² + terreno SDF |
 | 10 | Tela adhesiva | Mi TFG, *Sticky Fabric* (UDIT, 2025); Macklin (XPBD); Kendall 1975 | Uniones XPBD que se rompen por tensión y curan con el tiempo, despegue desde el borde, prueba de despegue con su curva |
 | 11 | Fractura | Kawai 1978; Bolander y Saito 1998 | Granos de Voronoi con bordes exactos por reflexión, comprobado contra teoría de vigas, colores de fotoelasticidad, tiempo lento mientras rompe |
+| 12 | Colisión 3D | Gilbert, Johnson y Keerthi 1988; van den Bergen 2001; Catto 2024 | GJK y EPA contrastados con fuerza bruta, visor paso a paso, arco de piedra sin mortero, efecto Dzhanibekov |
 
 ## Apuntes
 
@@ -44,3 +45,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [09 · Planeta fluido](09_FluidPlanet.md)
 - [10 · Tela adhesiva](10_StickyMembrane.md)
 - [11 · Fractura](11_Fracture.md)
+- [12 · Colisión 3D](12_Collision3D.md)
