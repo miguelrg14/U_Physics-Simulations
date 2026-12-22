@@ -79,6 +79,28 @@ jobs:
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: EditMode test results
 
+      # The log is only shown to signed-in users; the failing tests, as annotations, to everyone.
+      - name: Name the tests that failed
+        if: failure()
+        env:
+          RESULTS: ${{ steps.tests.outputs.artifactsPath }}
+        run: |
+          python3 - <<'PY'
+          import glob, os
+          import xml.etree.ElementTree as tree
+          files = glob.glob(os.path.join(os.environ.get("RESULTS") or "artifacts", "**", "*.xml"), recursive=True)
+          if not files:
+              print("::error title=No test results::Unity stopped before writing them")
+          for file in files:
+              root = tree.parse(file).getroot()
+              print("::notice title=Tests::" + ", ".join(f"{k} {root.get(k)}" for k in ("total", "passed", "failed", "skipped", "duration")))
+              for case in root.iter("test-case"):
+                  if case.get("result") != "Failed":
+                      continue
+                  text = (case.findtext("failure/message") or "").strip().replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+                  print(f"::error title={case.get('name')} ({case.get('duration')} s)::{text[:1500]}")
+          PY
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

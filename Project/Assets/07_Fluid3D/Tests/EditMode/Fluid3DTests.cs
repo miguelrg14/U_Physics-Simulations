@@ -119,11 +119,11 @@ namespace PhysicsSim.Fluid3D.Tests
         [Test]
         public void PairForcesConserveMomentum()
         {
-            var settings = new Sph3DSettings { Gravity = 0, BoxX = 100, BoxY = 100, BoxZ = 100 };
+            var settings = new Sph3DSettings { Gravity = 0, BoxX = 12, BoxY = 12, BoxZ = 12 };
             var fluid = new Sph3DReference(settings, 2000);
             var random = new System.Random(2);
             for (int i = 0; i < 1500; i++)
-                fluid.Add((float)random.NextDouble(), 50f + (float)random.NextDouble(), (float)random.NextDouble(),
+                fluid.Add((float)random.NextDouble(), 6f + (float)random.NextDouble(), (float)random.NextDouble(),
                           (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f);
             var before = fluid.Momentum();
             for (int i = 0; i < 20; i++) fluid.Step(Dt);
