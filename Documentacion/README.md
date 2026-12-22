@@ -19,15 +19,15 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 
 | # | Demo | Referencia | Qué aporto yo |
 |---|------|------------|---------------|
-| 01 ✅ | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
-| 02 ✅ | N-Body | Lague, *Solar System* (`R36`); Barnes & Hut | Predicción de órbitas, marco de referencia, Barnes-Hut contra O(n²), figura en ocho |
-| 03 ✅ | Cuerpos rígidos | Catto (Box2D Lite, GDC 2006); Lague, *Object Placement with Physics* (`R25`) | Solver 2D propio de impulsos, lado a lado con Unity Physics 2D |
-| 04 ✅ | Tela y cuerdas | Jakobsen; Müller (PBD); Macklin (XPBD, small steps); Lague, *Cloth and IK Test* (`R05`) | Los tres solvers lado a lado, rigidez medida en tests, substeps vs iteraciones, cuchillo y desgarro |
-| 05 ✅ | Cuerpos blandos | Müller (shape matching); Macklin (XPBD) | Gelatina, globos con presión y blobs; colisión entre anillos |
-| 06 ✅ | Fluido SPH 2D | Müller 2003; Clavet 2005; Lague, *Fluid-Sim* (`R16`) | CPU con rejilla densa por counting sort, Parallel.For, tests de kernels y densidad |
-| 07 ✅ | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, impostores de esfera, tests GPU contra CPU |
-| 08 ✅ | Humo en rejilla | Stam 1999; Fedkiw 2001; Lague, *Smoke-Simulation* (`R35`) | Rejilla MAC, advección semi-lagrangiana RK2, Jacobi / Gauss-Seidel / SOR rojo-negro, vorticidad |
-| 09 ✅ | Planeta fluido | Lague, *Fluid-Planet* (`R15`); Quilez (SDF) | SPH en GPU de la 07 + gravedad radial 1/r² + terreno SDF |
+| 01 | Integradores | Gaffer On Games; Hairer et al. | 4 métodos en paralelo, energía, orden medido en tests, modo "mismo coste" |
+| 02 | N-Body | Lague, *Solar System* (`R36`); Barnes & Hut | Predicción de órbitas, marco de referencia, Barnes-Hut contra O(n²), figura en ocho |
+| 03 | Cuerpos rígidos | Catto (Box2D Lite, GDC 2006); Lague, *Object Placement with Physics* (`R25`) | Solver 2D propio de impulsos, lado a lado con Unity Physics 2D |
+| 04 | Tela y cuerdas | Jakobsen; Müller (PBD); Macklin (XPBD, small steps); Lague, *Cloth and IK Test* (`R05`) | Los tres solvers lado a lado, rigidez medida en tests, substeps vs iteraciones, cuchillo y desgarro |
+| 05 | Cuerpos blandos | Müller (shape matching); Macklin (XPBD) | Gelatina, globos con presión y blobs; colisión entre anillos |
+| 06 | Fluido SPH 2D | Müller 2003; Clavet 2005; Lague, *Fluid-Sim* (`R16`) | CPU con rejilla densa por counting sort, Parallel.For, tests de kernels y densidad |
+| 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, impostores de esfera, tests GPU contra CPU |
+| 08 | Humo en rejilla | Stam 1999; Fedkiw 2001; Lague, *Smoke-Simulation* (`R35`) | Rejilla MAC, advección semi-lagrangiana RK2, Jacobi / Gauss-Seidel / SOR rojo-negro, vorticidad |
+| 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`); Quilez (SDF) | SPH en GPU de la 07 + gravedad radial 1/r² + terreno SDF |
 
 ## Apuntes
 

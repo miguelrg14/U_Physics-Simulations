@@ -12,17 +12,17 @@ Every demo starts from an idea I studied elsewhere, often one of Sebastian Lague
 
 ## Demos
 
-| # | Technique | Demo | Status |
-|---|-----------|------|--------|
-| 01 | Explicit Euler · Semi-implicit Euler · Velocity Verlet · RK4 | Integrators: spring, pendulum and orbit | ✅ |
-| 02 | N-body gravity · Velocity Verlet · Barnes-Hut quadtree | Orbits: solar system, figure eight, binary star, galaxy | ✅ |
-| 03 | SAT · contact clipping · sequential impulses · warm starting | Rigid bodies: own 2D solver next to Unity Physics 2D | ✅ |
-| 04 | Verlet · PBD · XPBD · substeps | Cloth and ropes, three solvers side by side | ✅ |
-| 05 | Shape matching · XPBD area constraint · point-in-ring collisions | Soft bodies: jelly, balloons, blobs | ✅ |
-| 06 | SPH · double density relaxation · uniform grid · Parallel.For | Particle fluid 2D | ✅ |
-| 07 | SPH in compute shaders · GPU counting sort · sphere impostors | Particle fluid 3D | ✅ |
-| 08 | Stable Fluids · MAC grid · red-black Gauss-Seidel / SOR · vorticity confinement | Smoke on a grid | ✅ |
-| 09 | GPU SPH · radial gravity · SDF terrain | Fluid planet | ✅ |
+| # | Technique | Demo |
+|---|-----------|------|
+| 01 | Explicit Euler · Semi-implicit Euler · Velocity Verlet · RK4 | Integrators: spring, pendulum and orbit |
+| 02 | N-body gravity · Velocity Verlet · Barnes-Hut quadtree | Orbits: solar system, figure eight, binary star, galaxy |
+| 03 | SAT · contact clipping · sequential impulses · warm starting | Rigid bodies: own 2D solver next to Unity Physics 2D |
+| 04 | Verlet · PBD · XPBD · substeps | Cloth and ropes, three solvers side by side |
+| 05 | Shape matching · XPBD area constraint · point-in-ring collisions | Soft bodies: jelly, balloons, blobs |
+| 06 | SPH · double density relaxation · uniform grid · Parallel.For | Particle fluid 2D |
+| 07 | SPH in compute shaders · GPU counting sort · sphere impostors | Particle fluid 3D |
+| 08 | Stable Fluids · MAC grid · red-black Gauss-Seidel / SOR · vorticity confinement | Smoke on a grid |
+| 09 | GPU SPH · radial gravity · SDF terrain | Fluid planet |
 
 Every demo has a help panel (**H**), a settings panel on the right, and **Esc** to return to the menu.
 
