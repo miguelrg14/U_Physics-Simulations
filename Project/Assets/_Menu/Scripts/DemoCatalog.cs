@@ -195,6 +195,17 @@ namespace PhysicsSim.Menu
                 "The arch stands with nothing between its stones; lower the friction and find where it stops. In Spin, three equal books turn about their three axes, " +
                 "and only the one about the middle axis keeps turning over. In Inside GJK, the two solids overlap when the origin gets inside their difference.",
                 "Gilbert, Johnson & Keerthi (1988); van den Bergen, \"Proximity Queries and Penetration Depth Computation\" (2001); Catto, \"Solver2D\" (2024)"),
+
+            new DemoInfo("13", "Vehicle", "Pacejka Tyres · Suspension · Racing Line", Foundations,
+                "A car on four springs whose tyres always slip a little to push. Diving, understeer, spins and the point of ABS all come out of the forces at four contacts. An autopilot finds the line of least bend around a circuit and drives it.",
+                "VE_Vehicle",
+                new[] { "WASD or arrows: drive  ·  Space: handbrake  ·  P: autopilot",
+                        "1-4: circuit, circle, brakes, bumps  ·  R: restart",
+                        "C: camera  ·  F: forces on each tyre",
+                        "Right drag: orbit  ·  Wheel: zoom" },
+                "The grey rival has the same car and the same driver, but keeps to the middle of the road. In Circle, three cars with the wheels at the same angle go faster and faster: " +
+                "where they carry the weight decides whether they run wide or spin. Show the forces and see the front tyres load up under braking.",
+                "Pacejka, \"Tyre and Vehicle Dynamics\" (2012); Bernard & Clover, \"Tire Modeling for Low-Speed and High-Speed Calculations\" (1995)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>
