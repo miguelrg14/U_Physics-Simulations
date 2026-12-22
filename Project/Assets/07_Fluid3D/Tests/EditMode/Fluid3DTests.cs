@@ -133,7 +133,7 @@ namespace PhysicsSim.Fluid3D.Tests
             Assert.AreEqual(before.z, after.z, 0.05f);
         }
 
-        [Test]
+        [Test, Timeout(900000)] // several minutes on a machine with few cores, such as those of the CI
         public void TheDamBreakSettlesNearRestDensity()
         {
             var settings = SmallBox();

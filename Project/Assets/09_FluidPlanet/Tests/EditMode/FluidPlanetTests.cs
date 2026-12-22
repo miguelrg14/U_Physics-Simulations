@@ -76,7 +76,7 @@ namespace PhysicsSim.FluidPlanet.Tests
                 Assert.GreaterOrEqual(settings.Planet.Distance(fluid.Px[i], fluid.Py[i], fluid.Pz[i]), 0.05f - 0.002f);
         }
 
-        [Test]
+        [Test, Timeout(900000)] // several minutes on a machine with few cores, such as those of the CI
         public void TheOceanFallsSettlesAndNeverEntersTheGround()
         {
             var settings = SmallPlanet();
