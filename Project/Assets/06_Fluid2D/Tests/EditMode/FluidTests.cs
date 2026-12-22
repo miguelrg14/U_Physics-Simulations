@@ -110,7 +110,7 @@ namespace PhysicsSim.Fluid2D.Tests
             Assert.AreEqual(my0, my, 0.05f);
         }
 
-        [Test]
+        [Test, Timeout(900000)] // several minutes on a machine with few cores, such as those of the CI
         public void TheDamBreakSettlesNearRestDensity()
         {
             var fluid = new SphFluid();
@@ -127,7 +127,7 @@ namespace PhysicsSim.Fluid2D.Tests
             Assert.AreEqual(1f, sum / fluid.Count / fluid.RestDensity, 0.05f, "nearly incompressible");
         }
 
-        [Test]
+        [Test, Timeout(900000)]
         public void NoParticleLeavesTheBoxOrEntersTheObstacle()
         {
             var fluid = new SphFluid();
