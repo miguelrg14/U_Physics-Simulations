@@ -1,0 +1,19 @@
+{
+    "name": "PhysicsSim.Ragdoll",
+    "rootNamespace": "PhysicsSim.Ragdoll",
+    "references": [
+        "PhysicsSim.Shared",
+        "PhysicsSim.Collision3D",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

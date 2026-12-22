@@ -62,6 +62,7 @@ namespace PhysicsSim.Menu
 
         IEnumerator CaptureAndQuit(string scene, string path, float delay)
         {
+            Application.runInBackground = true; // or it stops when another window is on top
             if (scene != DemoCatalog.MenuScene || !InMenu) SceneManager.LoadScene(scene);
             yield return new WaitForSecondsRealtime(delay);
             yield return new WaitForEndOfFrame();

@@ -61,6 +61,18 @@ namespace PhysicsSim.Collision3D
         }
     }
 
+    /// <summary> Something that ties two bodies together, solved along with the contacts </summary>
+    public interface IJoint
+    {
+        Body A { get; }
+        Body B { get; }
+        /// <summary> Once per step, with the length of the substep </summary>
+        void Prepare(float h);
+        /// <summary> At the start of each substep: its own forces and the pushes it ended the last one with </summary>
+        void Start(float h);
+        void Solve(float h, bool soft);
+    }
+
     /// <summary>
     ///     Rigid bodies in 3D. Contacts are found once per step and solved in several short substeps, as soft springs first
     ///     and then once more without them, so that pushing bodies apart adds no speed (Catto, "Solver2D", 2024). Groups of
@@ -71,6 +83,11 @@ namespace PhysicsSim.Collision3D
         public readonly List<Body> Bodies = new List<Body>();
         public readonly List<Contact> Contacts = new List<Contact>();
         public readonly Tree Tree = new Tree();
+        public readonly List<IJoint> Joints = new List<IJoint>();
+        /// <summary> Times the joints are gone through in each substep: a chain needs more than a pile </summary>
+        public int JointRounds = 4;
+        /// <summary> Pairs that never touch, as an arm and its shoulder </summary>
+        readonly HashSet<long> apart = new HashSet<long>();
         public Vector3 Gravity = new Vector3(0f, -9.81f, 0f);
         public int Substeps = 4;
         public bool Sleeping = true, WarmStart = true;
@@ -107,21 +124,35 @@ namespace PhysicsSim.Collision3D
             return b;
         }
 
+        static long Key(Body a, Body b) => a.Id < b.Id ? (long)a.Id << 32 | (uint)b.Id : (long)b.Id << 32 | (uint)a.Id;
+        public void KeepApart(Body a, Body b) => apart.Add(Key(a, b));
+
         public void Step(float dt)
         {
             Find(dt);
             Group(dt);
             float h = dt / Substeps;
             Prepare(h);
+            foreach (var j in Joints) if (!j.A.Asleep || !j.B.Asleep) j.Prepare(h);
             for (int s = 0; s < Substeps; s++)
             {
                 foreach (var b in Bodies) if (!b.Fixed && !b.Asleep) b.Velocity += Gravity * h;
                 if (WarmStart || s > 0) Warm();
+                foreach (var j in Joints) if (!j.A.Asleep || !j.B.Asleep) j.Start(h);
+                Join(h, true);
                 Solve(h, true);
                 foreach (var b in Bodies) if (!b.Fixed && !b.Asleep) Move(b, h);
+                Join(h, false);
                 Solve(h, false);
             }
             Rebound();
+        }
+
+        void Join(float h, bool soft)
+        {
+            if (Joints.Count == 0) return;
+            for (int round = 0; round < JointRounds; round++)
+                foreach (var j in Joints) if (!j.A.Asleep || !j.B.Asleep) j.Solve(h, soft);
         }
 
         /// <summary> Without forces what stays the same is the angular momentum, not the spin: that is why a book tumbles </summary>
@@ -168,6 +199,7 @@ namespace PhysicsSim.Collision3D
                     if (b == a || !b.Fixed && !b.Asleep && b.Id < a.Id) continue;
                     Body first = a.Id < b.Id ? a : b, second = first == a ? b : a;
                     long key = (long)first.Id << 32 | (uint)second.Id;
+                    if (apart.Count > 0 && apart.Contains(key)) continue;
                     if (!known.TryGetValue(key, out var c))
                     {
                         c = spare.Count > 0 ? spare.Pop() : new Contact();
@@ -216,6 +248,12 @@ namespace PhysicsSim.Collision3D
             {
                 if (c.A.Fixed || c.B.Fixed) continue;
                 int a = Root(c.A.Id), b = Root(c.B.Id);
+                if (a != b) root[Mathf.Max(a, b)] = Mathf.Min(a, b);
+            }
+            foreach (var j in Joints)
+            {
+                if (j.A.Fixed || j.B.Fixed) continue;
+                int a = Root(j.A.Id), b = Root(j.B.Id);
                 if (a != b) root[Mathf.Max(a, b)] = Mathf.Min(a, b);
             }
             // An island sleeps when all of it has been still for a while, and wakes up all at once

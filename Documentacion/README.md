@@ -32,6 +32,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 11 | Fractura | Kawai 1978; Bolander y Saito 1998 | Granos de Voronoi con bordes exactos por reflexión, comprobado contra teoría de vigas, colores de fotoelasticidad, tiempo lento mientras rompe |
 | 12 | Colisión 3D | Gilbert, Johnson y Keerthi 1988; van den Bergen 2001; Catto 2024 | GJK y EPA contrastados con fuerza bruta, visor paso a paso, arco de piedra sin mortero, efecto Dzhanibekov |
 | 13 | Vehículo | Pacejka 2012; Bernard y Clover 1995 | Fórmula mágica con longitud de relajación, ABS, subviraje y trompo que salen solos, trazada óptima y piloto |
+| 14 | Muñeco articulado | Pratt 2006; Yin 2007; Coros 2010 | Articulaciones con topes y músculos, equilibrio con el punto de captura, pasos, andar y caer cubriéndose |
 
 ## Apuntes
 
@@ -48,3 +49,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [11 · Fractura](11_Fracture.md)
 - [12 · Colisión 3D](12_Collision3D.md)
 - [13 · Vehículo](13_Vehicle.md)
+- [14 · Muñeco articulado](14_Ragdoll.md)

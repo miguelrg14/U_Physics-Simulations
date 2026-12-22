@@ -47,5 +47,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/13_Vehicle/Scenes/VE_Vehicle.unity
     guid: 5e249d43253c34043928a0d73b2bd136
+  - enabled: 1
+    path: Assets/14_Ragdoll/Scenes/RD_Ragdoll.unity
+    guid: e1446c1ee92db2941b2f65fb86bc617c
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

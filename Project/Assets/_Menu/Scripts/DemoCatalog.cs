@@ -206,6 +206,16 @@ namespace PhysicsSim.Menu
                 "The grey rival has the same car and the same driver, but keeps to the middle of the road. In Circle, three cars with the wheels at the same angle go faster and faster: " +
                 "where they carry the weight decides whether they run wide or spin. Show the forces and see the front tyres load up under braking.",
                 "Pacejka, \"Tyre and Vehicle Dynamics\" (2012); Bernard & Clover, \"Tire Modeling for Low-Speed and High-Speed Calculations\" (1995)"),
+            new DemoInfo("14", "Ragdoll", "Joints · Balance · Falling", Foundations,
+                "Thirteen pieces and twelve joints that stay up with nothing but their own torque. The doll looks at the point where it would come to rest: it moves the pressure under its feet, takes a step when that is not enough, and covers itself when it falls.",
+                "RD_Ragdoll",
+                new[] { "1-5: pushes, walk, train, falls, stairs  ·  R: restart",
+                        "Left drag: pull the doll  ·  Click: throw a ball",
+                        "WASD or arrows: lead it  ·  L: go limp",
+                        "B: what it thinks  ·  M: effort of each joint" },
+                "The red cross is where it would stop, the green ring where it presses and the yellow one where the foot will go. Forbid it to take steps and see how little it takes to knock it over. " +
+                "In Train, two dolls ride the same wagon: one steps and the other keeps its feet planted.",
+                "Pratt et al., \"Capture Point\" (2006); Yin, Loken & van de Panne, \"SIMBICON\" (2007); Coros et al., \"Generalized Biped Walking Control\" (2010)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>
