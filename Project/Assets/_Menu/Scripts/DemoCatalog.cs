@@ -172,6 +172,18 @@ namespace PhysicsSim.Menu
                 "first; then the rest follow in a rush. Shorten the hold and the peak force drops, because the glue has had less time to " +
                 "cure. Switch to breaking by stretch and the middle lets go first instead.",
                 "My bachelor's thesis, \"Sticky Fabric\" (UDIT, 2025); Macklin, Müller & Chentanez, \"XPBD\" (2016); Kendall, \"Thin-film peeling\" (1975)"),
+
+            new DemoInfo("11", "Fracture", "Voronoi Grains · Crack Growth", Deformables,
+                "A brittle solid made of Voronoi grains glued by elastic sides. Every side knows its stress; when it is more than the material stands it breaks, its load goes to its neighbours, and the crack runs on its own.",
+                "FR_Fracture",
+                new[] { "Left click: throw a steel ball at that point",
+                        "1-4: slab, beam, plate, bridge  ·  R: start again with other grains",
+                        "Right panel: strength, grains, how uneven the glue is, what the colours show",
+                        "Space: pause  ·  Wheel: zoom  ·  Middle drag: pan" },
+                "Time slows down while something is breaking, so the crack can be seen running. The colours are the ones a transparent model " +
+                "shows between polarised filters: close bands mean stress changing quickly, and they gather at the tip of a cut. In Beam, compare the " +
+                "tension at the root with the one beam theory gives, and make it longer until it falls under its own weight.",
+                "Tadahiko Kawai, \"New discrete models\" (1978); Bolander & Saito, \"Fracture analyses using spring networks\" (1998)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>
