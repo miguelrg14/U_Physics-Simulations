@@ -23,6 +23,7 @@ Every demo starts from an idea I studied elsewhere, often one of Sebastian Lague
 | 07 | SPH in compute shaders · GPU counting sort · sphere impostors | Particle fluid 3D |
 | 08 | Stable Fluids · MAC grid · red-black Gauss-Seidel / SOR · vorticity confinement | Smoke on a grid |
 | 09 | GPU SPH · radial gravity · SDF terrain | Fluid planet |
+| 10 | XPBD sheet · adhesive bonds that fail by force · peeling | Sticky membrane |
 
 Every demo has a help panel (**H**), a settings panel on the right, and **Esc** to return to the menu.
 
@@ -35,8 +36,8 @@ Every demo has a help panel (**H**), a settings panel on the right, and **Esc** 
 | ![Jelly blocks, balloons and blobs resting in a box after sliding down two ramps](docs/media/05_softbodies.png) | ![A dam break of 2,484 SPH particles a few seconds in, coloured by speed](docs/media/06_fluid2d.png) |
 | **07 · Particle Fluid 3D** | **08 · Smoke** |
 | ![36,000 SPH particles on the GPU, one second into a dam break, the wave climbing the far wall](docs/media/07_fluid3d.png) | ![A hot smoke plume curling around a round obstacle on a 160 × 90 grid](docs/media/08_smoke.png) |
-| **09 · Fluid Planet** | |
-| ![An ocean of 11,000 particles resting in the basins of a planet whose terrain is a signed distance function](docs/media/09_fluidplanet.png) | |
+| **09 · Fluid Planet** | **10 · Sticky Membrane** |
+| ![An ocean of 11,000 particles resting in the basins of a planet whose terrain is a signed distance function](docs/media/09_fluidplanet.png) | ![A ball pulled away from a stretchy sheet, which follows it as a cone until the glue lets go](docs/media/10_stickymembrane.png) |
 
 ## Highlights
 
@@ -49,6 +50,7 @@ Every demo has a help panel (**H**), a settings panel on the right, and **Esc** 
 - **Particle fluid 3D (07).** The model of demo 06 in 3D, in compute shaders. Every substep the particles are sorted by grid cell on the GPU: an atomic count per cell (whose return value is each particle's slot in its cell), a two-level Hillis-Steele scan in group shared memory, and a scatter that reorders positions and velocities, so a row of three neighbour cells is one contiguous run of memory. Then density, forces and integration, one thread per particle. Nothing comes back to the CPU except a few statistics through AsyncGPUReadback: the particles are drawn straight from the simulation buffers as camera-facing quads shaded as spheres, with depth corrected to the sphere surface. 36,000 particles run at about 4 ms per frame. The same model is written in plain C# (`Sph3DReference`), where it was tuned and where the tests run; with a graphics device, three more tests check the GPU against it: identical cell ranges, densities within 0.01 %, and the same centre of mass after half a second.
 - **Fluid planet (09).** The GPU fluid of demo 07 wrapped around a planet. Gravity points to the centre and falls with the square of the distance; the ground is a signed distance function (a sphere whose radius changes with direction, from three products of sines), written once in C# and once in HLSL. Colliding is a sign check and a gradient by central differences: a particle below the surface is moved out along the normal and loses its inward speed. The planet mesh is a cube-sphere displaced by the same function and coloured by height. Scenarios: a shallow ocean that leaves the continents dry, a deep one, a comet that splashes around the planet, and rain from a high cloud. Tests check the SDF, the inverse square law, that an ocean falls, settles and never enters the ground on the CPU, and that GPU and CPU agree.
 - **Smoke (08).** An Eulerian fluid after Stam's Stable Fluids on a staggered (MAC) grid: u on vertical faces, v on horizontal faces, smoke and heat at cell centres. Each step adds buoyancy and vorticity confinement, projects, then advects everything semi-Lagrangian with a second-order backtrace, which stays stable at any time step (a test runs 60 cells per step). The projection solves the pressure Poisson equation with Jacobi, Gauss-Seidel or SOR, warm-started from the last frame. Gauss-Seidel and SOR sweep in red-black order, so each half sweep runs in parallel with no races. Measured on the same field: with 200 iterations SOR removes about 7× more divergence than Gauss-Seidel, but with few iterations its overshoot makes things worse, so Gauss-Seidel is the default. The panel shows divergence before and after, and the projection time.
+- **Sticky membrane (10).** The idea of my bachelor's thesis, [Sticky Fabric](https://github.com/miguelrg14/U_TFG_Sticky-Fabric), done again as a physics simulation. A 41 × 41 sheet in a frame is solved with XPBD in 16 substeps, with its stiffness in N/m. Where it touches the ball, a point is bound to the spot it touched by a zero-length XPBD constraint, so each bond carries a force in newtons. The glue cures from 15 % to full strength while it touches, and only tension, the part of the force that lifts the sheet off the ball, can break it; pulled along the ball, a bond creeps instead. A peel test presses, holds and pulls back while it plots force against distance: the sheet pushes, then holds, then lets go in a rush. Tests show it peels from the rim inwards (the first fifth of breaks 0.22 m from the axis, the last 0.07 m), while the thesis rule, a fixed stretch, lets go from the middle; that a slow glue held for 2 s holds 58 N against 42 N for a tap; and that the peak force converges with substeps (99, 81 and 75 N for 8, 16 and 32).
 - **Modular project.** Each demo is its own assembly (`.asmdef`) and namespace. Demos depend on `PhysicsSim.Shared` and not on each other, with one deliberate exception: the fluid planet (09) is built on the GPU fluid of demo 07. The simulation core of each demo is plain C# with no Unity objects, so the EditMode tests run it directly.
 - **Scenes built from code.** A demo is a MonoBehaviour marked `[DemoScene("Name")]`. **Lab → Rebuild scenes and build settings** creates its scene and adds it to the build profile, so no scene is edited by hand.
 - **Tested and built automatically.** EditMode tests run on every push with GitHub Actions ([GameCI](https://game.ci)). Pushes to `main` build the WebGL player and publish it to GitHub Pages. WebGL has no compute shaders, so there demos 07 and 09 only show a notice; the GPU tests are skipped when there is no graphics device, as in CI.
@@ -77,6 +79,7 @@ Window → General → Test Runner → EditMode → Run All.
 | `PhysicsSim.Fluid2D.Tests` | Every kernel integrates to 1; kernel derivatives match finite differences; the grid finds exactly the brute force neighbours; a resting lattice is in balance; pair forces conserve momentum; a dam break settles within 5 % of rest density; no particle leaves the box or enters the obstacle; parallel and serial runs are identical |
 | `PhysicsSim.Fluid3D.Tests` | Every 3D kernel integrates to 1; kernel derivatives; the counting sort groups particles by cell; grid densities match brute force; a resting lattice measures the rest density; momentum is conserved; a dam break settles below 1.15× rest density; two particles on the same spot separate. With a GPU: the GPU sort builds the same cell ranges, GPU densities match the CPU, and both runs agree after half a second |
 | `PhysicsSim.FluidPlanet.Tests` | Without terrain the SDF is the sphere distance, with its normal; the SDF is zero on the terrain and signed around it; gravity points to the centre with the inverse square law; the starting shell is above the ground; an ocean falls, settles and never enters the ground; with a GPU, GPU and CPU oceans agree |
+| `PhysicsSim.StickyMembrane.Tests` | The sheet settles under its weight; it sticks and lets go; it peels from the rim inwards, and from the middle under the stretch rule; a longer press holds more; the peak converges with substeps; a let-go point does not stick again in the same touch; runs are repeatable |
 | `PhysicsSim.Smoke.Tests` | Enough SOR iterations remove the divergence; on smooth fields SOR beats Gauss-Seidel, which beats Jacobi; on noise with few iterations overrelaxation hurts; advection creates no new extremes even with huge steps; with no velocity advection changes nothing; hot smoke rises; nothing flows through a solid; bilinear sampling hits stored values |
 
 ## Project structure
@@ -99,6 +102,7 @@ Project/                        Unity project
     07_Fluid3D/
     08_Smoke/
     09_FluidPlanet/
+    10_StickyMembrane/
 Documentacion/                  Study notes for each demo (Spanish)
 docs/media/                     Screenshots for this README
 ```
@@ -112,6 +116,7 @@ docs/media/                     Screenshots for this README
 - Müller, Charypar and Gross, "Particle-Based Fluid Simulation for Interactive Applications" (SCA 2003); Clavet, Beaudoin and Poulin, "Particle-based Viscoelastic Fluid Simulation" (SCA 2005): demo 06.
 - Jos Stam, "Stable Fluids" (SIGGRAPH 1999); Fedkiw, Stam and Jensen, "Visual Simulation of Smoke" (SIGGRAPH 2001); Robert Bridson, *Fluid Simulation for Computer Graphics*: demo 08.
 - Erin Catto, "Fast and Simple Physics using Sequential Impulses" (GDC 2006) and Box2D Lite: demo 03.
+- Kendall, "Thin-film peeling: the elastic term", *J. Phys. D* 8 (1975): why peeling runs in from the rim, demo 10.
 - Barnes and Hut, "A hierarchical O(N log N) force-calculation algorithm", *Nature* 324 (1986): demo 02.
 - Chenciner and Montgomery, "A remarkable periodic solution of the three-body problem in the case of equal masses", *Annals of Mathematics* 152 (2000): the figure-eight orbit of demo 02.
 - Sebastian Lague, [Coding Adventures](https://www.youtube.com/@SebastianLague) and [his repositories](https://github.com/SebLague): the starting ideas of demos 02, 03, 04, 06, 07, 08 and 09. No code from them is used.

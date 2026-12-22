@@ -160,6 +160,18 @@ namespace PhysicsSim.Menu
                 "splash wrap around the planet. The ground is one formula (an SDF), so colliding is a sign check and a " +
                 "gradient, the same in C# and in the compute shader.",
                 "Inigo Quilez, \"Distance functions\"; Sebastian Lague, \"Coding Adventure: Simulating Fluids\" (fluid planet)"),
+
+            new DemoInfo("10", "Sticky Membrane", "XPBD · Adhesion · Peeling", Deformables,
+                "A ball pressed into a stretchy sheet that sticks to it. Every glue bond is an XPBD constraint, so it carries a force in newtons, and it lets go when that force passes what the glue has cured to. The sheet peels from the rim inwards, and the force on the ball is drawn as it is pulled away.",
+                "SM_StickyMembrane",
+                new[] { "Right panel: what the ball does, the glue, the sheet and the measured force",
+                        "1, 2, 3: peel test, smear, free  ·  Free: left drag moves the ball, Q and E in and out, X lets go",
+                        "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
+                        "Space: pause  ·  R: restart" },
+                "Watch the colour of the bonds as the ball comes back: the red ones are at the rim, where the sheet bends away, and they go " +
+                "first; then the rest follow in a rush. Shorten the hold and the peak force drops, because the glue has had less time to " +
+                "cure. Switch to breaking by stretch and the middle lets go first instead.",
+                "My bachelor's thesis, \"Sticky Fabric\" (UDIT, 2025); Macklin, Müller & Chentanez, \"XPBD\" (2016); Kendall, \"Thin-film peeling\" (1975)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>

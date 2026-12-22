@@ -28,6 +28,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 07 | Fluido SPH 3D | Lague, *Fluid-Sim* 3D (`R16`) | Compute shaders, counting sort en GPU, impostores de esfera, tests GPU contra CPU |
 | 08 | Humo en rejilla | Stam 1999; Fedkiw 2001; Lague, *Smoke-Simulation* (`R35`) | Rejilla MAC, advección semi-lagrangiana RK2, Jacobi / Gauss-Seidel / SOR rojo-negro, vorticidad |
 | 09 | Planeta fluido | Lague, *Fluid-Planet* (`R15`); Quilez (SDF) | SPH en GPU de la 07 + gravedad radial 1/r² + terreno SDF |
+| 10 | Tela adhesiva | Mi TFG, *Sticky Fabric* (UDIT, 2025); Macklin (XPBD); Kendall 1975 | Uniones XPBD que se rompen por tensión y curan con el tiempo, despegue desde el borde, prueba de despegue con su curva |
 
 ## Apuntes
 
@@ -40,3 +41,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [08 · Humo en rejilla](08_Smoke.md)
 - [07 · Fluido SPH 3D en GPU](07_Fluid3D.md)
 - [09 · Planeta fluido](09_FluidPlanet.md)
+- [10 · Tela adhesiva](10_StickyMembrane.md)

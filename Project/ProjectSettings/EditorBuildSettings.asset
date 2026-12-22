@@ -35,5 +35,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/09_FluidPlanet/Scenes/FL_FluidPlanet.unity
     guid: 7f7155f1c20d5084096fbdb043f761da
+  - enabled: 1
+    path: Assets/10_StickyMembrane/Scenes/SM_StickyMembrane.unity
+    guid: 450b2a1ae6332394aad2ed43767af929
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
