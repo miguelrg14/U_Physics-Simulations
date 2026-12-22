@@ -40,7 +40,8 @@ Every demo has a help panel (**H**), a settings panel on the right, and **Esc** 
 | ![36,000 SPH particles on the GPU, one second into a dam break, the wave climbing the far wall](docs/media/07_fluid3d.png) | ![A hot smoke plume curling around a round obstacle on a 160 × 90 grid](docs/media/08_smoke.png) |
 | **09 · Fluid Planet** | **10 · Sticky Membrane** |
 | ![An ocean of 11,000 particles resting in the basins of a planet whose terrain is a signed distance function](docs/media/09_fluidplanet.png) | ![A ball pulled away from a stretchy sheet, which follows it as a cone until the glue lets go](docs/media/10_stickymembrane.png) |
-| **11 · Fracture: bridge** | **11 · Fracture: notched plate** | the crack has just crossed it and the tension it let go runs back through both halves](docs/media/11_fracture_plate.png) |
+| **11 · Fracture: bridge** | **11 · Fracture: notched plate** |
+| ![A steel ball breaks an arch bridge into 20 pieces, coloured as between polarised filters](docs/media/11_fracture_bridge.png) | ![A notched plate pulled up and down: the crack has just crossed it and the tension it let go runs back through both halves](docs/media/11_fracture_plate.png) |
 | **12 · Collision 3D: arch** | **12 · Collision 3D: inside GJK** |
 | ![A stone arch that stands with nothing between its stones](docs/media/12_collision_arch.png) | ![Two solids on the left; on the right their difference, the origin and the simplex of GJK](docs/media/12_collision_gjk.png) |
 | **12 · Collision 3D: pile** | **12 · Collision 3D: dominoes** |
