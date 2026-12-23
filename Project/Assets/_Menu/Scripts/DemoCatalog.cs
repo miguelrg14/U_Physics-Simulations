@@ -216,6 +216,17 @@ namespace PhysicsSim.Menu
                 "The red cross is where it would stop, the green ring where it presses and the yellow one where the foot will go. Forbid it to take steps and see how little it takes to knock it over. " +
                 "In Train, two dolls ride the same wagon: one steps and the other keeps its feet planted.",
                 "Pratt et al., \"Capture Point\" (2006); Yin, Loken & van de Panne, \"SIMBICON\" (2007); Coros et al., \"Generalized Biped Walking Control\" (2010)"),
+            new DemoInfo("15", "Afloat", "Buoyancy · Stability · Sailing · Flooding", Fluids,
+                "Boats on a sea of trochoidal waves. Each hull is a closed mesh: the waves cut it and the pressure is added up over what is wet, so floating, trim, righting, rolling and sinking all come out of the shape.",
+                "AF_Afloat",
+                new[] { "1-5: harbour, stability, load, flood, storm  ·  R: restart",
+                        "WASD: drive  ·  Tab: take the dinghy  ·  P: pilot",
+                        "Stability: A D heel, Enter let go  ·  Load: click or Enter",
+                        "Flood: Z X C V holes, B bulkheads, K cut open",
+                        "F: forces  ·  Right drag: orbit  ·  Wheel: zoom" },
+                "Show the forces and watch the arrows follow the waves. Heel a boat and see the centre of buoyancy run to the low side; stack crates on the barge until nothing brings it back. " +
+                "Open two holes with and without bulkheads. The dinghy cannot point where the wind comes from, so it gets there in zigzags.",
+                "Gerstner (1802); ITTC-1957 friction line; Kerner, \"Water interaction model for boats in video games\" (2015); Bouguer's metacentre (1746)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>

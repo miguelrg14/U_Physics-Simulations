@@ -5,8 +5,8 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 ## Método de trabajo
 
 1. Ver el vídeo o leer el artículo de referencia.
-2. Leer el código original **solo como referencia** (los repos de Sebastian Lague están migrados en
-   `Sebastian-Lague_Studies/My project/Assets/SebastianLague/Rxx_*`).
+2. Leer el código original **solo como referencia** (los repos de Sebastian Lague están en
+   <https://github.com/SebLague>).
 3. Cerrar el original y escribir la demo desde cero en este repo:
    - el núcleo de la simulación en C# puro (`Scripts/Core`), sin objetos de Unity, para poder testearlo;
    - un MonoBehaviour con `[DemoScene("Nombre")]` que lo dibuja y monta el panel;
@@ -33,6 +33,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 12 | Colisión 3D | Gilbert, Johnson y Keerthi 1988; van den Bergen 2001; Catto 2024 | GJK y EPA contrastados con fuerza bruta, visor paso a paso, arco de piedra sin mortero, efecto Dzhanibekov |
 | 13 | Vehículo | Pacejka 2012; Bernard y Clover 1995 | Fórmula mágica con longitud de relajación, ABS, subviraje y trompo que salen solos, trazada óptima y piloto |
 | 14 | Muñeco articulado | Pratt 2006; Yin 2007; Coros 2010 | Articulaciones con topes y músculos, equilibrio con el punto de captura, pasos, andar y caer cubriéndose |
+| 15 | Barcos | Bouguer 1746; Gerstner 1802; ITTC 1957; Kerner 2015 | Presión integrada sobre el casco mojado, estabilidad, vela y quilla como alas, inundación por la ley del orificio |
 
 ## Apuntes
 
@@ -50,3 +51,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [12 · Colisión 3D](12_Collision3D.md)
 - [13 · Vehículo](13_Vehicle.md)
 - [14 · Muñeco articulado](14_Ragdoll.md)
+- [15 · Barcos](15_Afloat.md)

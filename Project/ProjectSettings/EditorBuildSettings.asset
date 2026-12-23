@@ -50,5 +50,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/14_Ragdoll/Scenes/RD_Ragdoll.unity
     guid: e1446c1ee92db2941b2f65fb86bc617c
+  - enabled: 1
+    path: Assets/15_Afloat/Scenes/AF_Afloat.unity
+    guid: 5ac12157d5910df4bab424f45956e544
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
