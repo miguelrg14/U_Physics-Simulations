@@ -253,5 +253,148 @@ namespace PhysicsSim.Fluid3D.Tests
             cpuCentre /= cpu.Count;
             Assert.Less(Vector3.Distance(gpuCentre, cpuCentre), 0.01f, $"GPU {gpuCentre}, CPU {cpuCentre}");
         }
+
+        // ------------------------------------------------------------------ CPU engine (no compute shaders) against the reference
+
+        static CpuFluid3D CpuEngine(Sph3DReference reference)
+        {
+            var s = reference.Settings;
+            var engine = new CpuFluid3D(s, reference.Px.Length, new Vector3(s.BoxX, s.BoxY, s.BoxZ));
+            var p = new Vector3[reference.Count];
+            var v = new Vector3[reference.Count];
+            for (int i = 0; i < reference.Count; i++)
+            {
+                p[i] = new Vector3(reference.Px[i], reference.Py[i], reference.Pz[i]);
+                v[i] = new Vector3(reference.Vx[i], reference.Vy[i], reference.Vz[i]);
+            }
+            engine.Load(p, v, reference.Count);
+            return engine;
+        }
+
+        [Test]
+        public void TheCpuEngineMatchesTheReferenceAfterOneStep()
+        {
+            var settings = SmallBox();
+            var reference = DamBreak(settings);
+            // Away from the perfect lattice, with velocities for the viscosity to work on
+            for (int i = 0; i < 20; i++) reference.Step(Dt);
+            settings.Substeps = 1;
+            using var engine = CpuEngine(reference);
+            reference.Step(Dt);
+            engine.Step(Dt);
+            // Both sorts are stable, so index i is the same particle in both
+            for (int i = 0; i < reference.Count; i++)
+            {
+                Assert.AreEqual(reference.Density[i], engine.Density(i).x, reference.Density[i] * 1e-4f, "density");
+                Assert.AreEqual(reference.NearDensity[i], engine.Density(i).y, reference.NearDensity[i] * 1e-4f, "near density");
+                // The change of velocity over the step is the force: 0.002 m/s in 1/60 s is about 1 % of gravity
+                Assert.AreEqual(reference.Vx[i], engine.Velocity(i).x, 2e-3f, "force x");
+                Assert.AreEqual(reference.Vy[i], engine.Velocity(i).y, 2e-3f, "force y");
+                Assert.AreEqual(reference.Vz[i], engine.Velocity(i).z, 2e-3f, "force z");
+                Assert.AreEqual(reference.Px[i], engine.Position(i).x, 5e-5f);
+                Assert.AreEqual(reference.Py[i], engine.Position(i).y, 5e-5f);
+                Assert.AreEqual(reference.Pz[i], engine.Position(i).z, 5e-5f);
+            }
+        }
+
+        [Test]
+        public void TheCpuEngineConservesMomentum()
+        {
+            var settings = new Sph3DSettings { Gravity = 0, BoxX = 12, BoxY = 12, BoxZ = 12 };
+            var reference = new Sph3DReference(settings, 2000);
+            var random = new System.Random(2);
+            for (int i = 0; i < 1500; i++)
+                reference.Add((float)random.NextDouble(), 6f + (float)random.NextDouble(), (float)random.NextDouble(),
+                              (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f);
+            var before = reference.Momentum();
+            using var engine = CpuEngine(reference);
+            for (int i = 0; i < 20; i++) engine.Step(Dt);
+            Vector3 after = Vector3.zero;
+            for (int i = 0; i < engine.Count; i++) after += (Vector3)engine.Velocity(i);
+            Assert.AreEqual(before.x, after.x, 0.05f);
+            Assert.AreEqual(before.y, after.y, 0.05f);
+            Assert.AreEqual(before.z, after.z, 0.05f);
+        }
+
+        [Test]
+        public void TheCpuEngineSettlesAtRestDensityAndHeightInsideTheBox()
+        {
+            var settings = SmallBox();
+            var reference = DamBreak(settings);
+            using var engine = CpuEngine(reference);
+            for (int i = 0; i < 240; i++)
+            {
+                engine.Step(Dt);
+                reference.Step(Dt);
+            }
+            float expected = 0;
+            for (int i = 0; i < reference.Count; i++) expected += reference.Py[i] / reference.Count;
+            UnityEngine.Debug.Log($"COUNT height reference {expected}");
+            float height = 0, density = 0, max = 0, speed = 0;
+            for (int i = 0; i < engine.Count; i++)
+            {
+                var p = engine.Position(i);
+                Assert.IsTrue(p.x >= -1f && p.x <= 1f && p.y >= 0f && p.y <= 2f && p.z >= -0.5f && p.z <= 0.5f, $"outside at {p}");
+                height += p.y;
+                density += engine.Density(i).x;
+                max = MathF.Max(max, engine.Density(i).x);
+                speed += ((Vector3)engine.Velocity(i)).magnitude;
+            }
+            height /= engine.Count;
+            density /= engine.Count * settings.RestDensity;
+            Assert.AreEqual(expected, height, 0.1f * expected, "height at rest, as in the reference");
+            Assert.AreEqual(1f, density, 0.1f, "mean density");
+            Assert.Less(max, 1.15f * settings.RestDensity, "nearly incompressible");
+            Assert.Less(speed / engine.Count, 0.4f, "the water has calmed down");
+        }
+
+        [Test]
+        public void TheCpuEngineSeparatesTwoParticlesOnTheSameSpot()
+        {
+            var settings = new Sph3DSettings { Gravity = 0, BoxX = 2f, BoxY = 2f, BoxZ = 2f };
+            var reference = new Sph3DReference(settings, 2);
+            reference.Add(0f, 1f, 0f);
+            reference.Add(0f, 1f, 0f);
+            using var engine = CpuEngine(reference);
+            for (int i = 0; i < 10; i++) engine.Step(Dt);
+            Assert.Greater(((Vector3)(engine.Position(1) - engine.Position(0))).magnitude, 0.01f);
+            Assert.AreEqual(1f, 0.5f * (engine.Position(0).y + engine.Position(1).y), 1e-4f);
+        }
+
+        // ------------------------------------------------------------------ the scene, as a device without compute runs it
+
+        [Test]
+        public void TheSceneRunsWithTheCpuEngine()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device");
+            Fluid3DEngine.ForceCpu = true;
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/07_Fluid3D/Scenes/FL_Fluid3D.unity");
+            var demo = UnityEngine.Object.FindAnyObjectByType<Fluid3DDemo>();
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Call(string name, params object[] args) => typeof(Fluid3DDemo).GetMethod(name, hidden).Invoke(demo, args);
+            T Field<T>(string name) => (T)typeof(Fluid3DDemo).GetField(name, hidden).GetValue(demo);
+            try
+            {
+                Call("Awake");
+                Assert.IsNull(Field<string>("error"));
+                var scenario = typeof(Fluid3DDemo).GetNestedType("Scenario", hidden);
+                foreach (var value in Enum.GetValues(scenario))
+                {
+                    Call("Load", value);
+                    for (int i = 0; i < 5; i++) Call("Update");
+                    Call("LateUpdate");
+                    var fluid = (CpuFluid3D)Field<Fluid3DEngine>("fluid");
+                    Assert.That(fluid.Count, Is.InRange(5000, 10000), $"{value}");
+                    UnityEngine.Debug.Log($"COUNT 3D {value} {fluid.Count}");
+                    for (int i = 0; i < fluid.Count; i++) Assert.IsFalse(float.IsNaN(fluid.Position(i).x), $"{value}");
+                }
+            }
+            finally
+            {
+                Fluid3DEngine.ForceCpu = false;
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+                Call("OnDestroy");
+            }
+        }
     }
 }

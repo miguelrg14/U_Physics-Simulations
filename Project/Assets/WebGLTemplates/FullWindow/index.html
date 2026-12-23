@@ -26,6 +26,22 @@
     </div>
     <div id="message"></div>
     <script>
+      // Capturing the mouse. Raw movement avoids the false jumps some browsers report with a captured cursor, and a
+      // refusal (Esc pressed a moment ago, a frame without permission) must not reach the player as an error
+      (function () {
+        var ask = Element.prototype.requestPointerLock;
+        if (!ask) return;
+        Element.prototype.requestPointerLock = function () {
+          var target = this, first;
+          try { first = ask.call(target, { unadjustedMovement: true }); } catch (error) { return Promise.resolve(); }
+          if (!first || !first.catch) return Promise.resolve();
+          return first.catch(function (error) {
+            return error.name === "NotSupportedError" ? ask.call(target) : undefined;
+          }).catch(function () { });
+        };
+      })();
+    </script>
+    <script>
       var canvas = document.querySelector("#unity-canvas");
       var loading = document.querySelector("#loading");
       var barFill = document.querySelector("#bar-fill");

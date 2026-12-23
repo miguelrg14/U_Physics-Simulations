@@ -47,7 +47,10 @@ quedan igual (~21×), así que el valor por defecto es Gauss-Seidel.
 
 Gauss-Seidel normal es secuencial. Coloreando las celdas como un tablero de ajedrez, cada celda solo tiene
 vecinos del otro color: se actualizan todas las rojas en paralelo y luego todas las negras. Sin carreras y con
-un resultado determinista. En el player (Mono), la proyección baja de 39 ms a unos 9 ms.
+un resultado determinista.
+
+Todos los bucles son jobs de Burst. En un hilo, medido en el editor: 44 ms por paso antes, 6,7 ms ahora
+(160 × 90, 40 iteraciones). Un test compara con los números que daban los bucles en C#.
 
 ## Confinamiento de vorticidad (Fedkiw 2001)
 

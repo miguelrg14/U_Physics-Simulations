@@ -155,7 +155,8 @@ namespace PhysicsSim.Fluid2D
             PanelGUI.Header("Statistics");
             PanelGUI.Value("Particles", fluid.Count.ToString("N0"));
             PanelGUI.Value("Grid", $"{fluid.Grid.Columns} × {fluid.Grid.Rows} cells");
-            fluid.Parallel = PanelGUI.Toggle("Parallel.For over particles", fluid.Parallel);
+            if (Threads.Available) fluid.Parallel = PanelGUI.Toggle("Jobs on all cores", fluid.Parallel);
+            else PanelGUI.Muted("One thread on the web");
             PanelGUI.Value("Simulation per frame", $"{frameMs:0.0} ms");
             LineChart.Draw(PanelGUI.Reserve(100), new[] { densitySeries }, format: "0.00'x'", caption: "mean density / rest density");
 

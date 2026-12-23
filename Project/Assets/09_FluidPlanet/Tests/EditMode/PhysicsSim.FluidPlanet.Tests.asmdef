@@ -5,7 +5,10 @@
         "PhysicsSim.FluidPlanet",
         "PhysicsSim.Fluid3D",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"

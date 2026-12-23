@@ -106,7 +106,7 @@ namespace PhysicsSim.Menu
                 "\"XPBD\" (2016); Macklin et al., \"Small Steps in Physics Simulation\" (2019)"),
 
             new DemoInfo("06", "Particle Fluid 2D", "SPH", Fluids,
-                "Smoothed particle hydrodynamics in 2D on the CPU: a uniform grid for neighbours, double density relaxation and Parallel.For.",
+                "Smoothed particle hydrodynamics in 2D on the CPU: a uniform grid for neighbours, double density relaxation and Burst jobs.",
                 "FL_Fluid2D",
                 new[] { "Right panel: scenario, stiffness, near stiffness, viscosity, gravity and substeps",
                         "Left drag: pull the fluid  ·  Right drag: push it",
@@ -115,22 +115,22 @@ namespace PhysicsSim.Menu
                 "Each particle measures its density from its neighbours; above the rest density it pushes them away. " +
                 "Lower the pressure stiffness and the water compresses (watch the density chart); lower the near " +
                 "stiffness and particles clump into pairs. Switch the colours to density: the surface is dark because " +
-                "half of its neighbourhood is empty. Turn Parallel.For off to see what the cores buy.",
+                "half of its neighbourhood is empty. On a desktop, turn the jobs on all cores off to see what the cores buy.",
                 "Müller, Charypar & Gross, \"Particle-Based Fluid Simulation for Interactive Applications\" (2003); " +
                 "Clavet, Beaudoin & Poulin, \"Particle-based Viscoelastic Fluid Simulation\" (2005); " +
                 "Sebastian Lague, \"Coding Adventure: Simulating Fluids\""),
 
-            new DemoInfo("07", "Particle Fluid 3D", "SPH on the GPU", Fluids,
-                "The SPH model of demo 06 in 3D and in compute shaders: a counting sort by grid cell on the GPU every substep, and particles drawn straight from the GPU buffers as shaded spheres.",
+            new DemoInfo("07", "Particle Fluid 3D", "SPH in 3D", Fluids,
+                "The SPH model of demo 06 in 3D, in compute shaders: a counting sort by grid cell every substep, and particles drawn as shaded spheres. Without compute shaders, as on the web, Burst jobs run a smaller tank on the CPU.",
                 "FL_Fluid3D",
                 new[] { "Right panel: scenario, stiffness, viscosity, gravity and substeps",
                         "Left drag: pull the fluid  ·  Shift + left drag: push it",
                         "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
                         "Space: pause  ·  R: restart" },
-                "Tens of thousands of particles, and the CPU never touches them after the first upload: the sort, the " +
-                "density, the forces and the drawing all read the same GPU buffers. Try the waves scenario, where the " +
+                "With compute shaders, tens of thousands of particles that the CPU never touches after the first upload: the sort, the " +
+                "density, the forces and the drawing all read the same GPU buffers. On the web, several thousand on one thread. Try the waves scenario, where the " +
                 "walls move in and out, and colour by density to see where the fluid is compressed. The tests run the " +
-                "same model in C# and check the GPU against it.",
+                "same model in C# and check both engines against it.",
                 "Müller, Charypar & Gross (2003); Clavet, Beaudoin & Poulin (2005); " +
                 "Sebastian Lague, \"Coding Adventure: Simulating Fluids\" and \"Rendering Fluids\""),
 
@@ -149,7 +149,7 @@ namespace PhysicsSim.Menu
                 "Robert Bridson, \"Fluid Simulation for Computer Graphics\"; Sebastian Lague, \"Smoke Simulation\""),
 
             new DemoInfo("09", "Fluid Planet", "SPH · SDF", Fluids,
-                "The GPU fluid of demo 07 around a planet: gravity toward the centre with the inverse square law, and terrain given by a signed distance function that the particles collide with.",
+                "The fluid of demo 07 around a planet: gravity toward the centre with the inverse square law, and terrain given by a signed distance function that the particles collide with.",
                 "FL_FluidPlanet",
                 new[] { "Right panel: scenario, surface gravity, terrain height and the fluid settings",
                         "Left drag: pull the water  ·  Shift + left drag: push it",
@@ -158,7 +158,7 @@ namespace PhysicsSim.Menu
                 "The water has no notion of up: every particle is pulled toward the centre, so it falls into the basins " +
                 "and leaves the mountains dry. Raise the terrain and new islands appear; fire the comet and watch the " +
                 "splash wrap around the planet. The ground is one formula (an SDF), so colliding is a sign check and a " +
-                "gradient, the same in C# and in the compute shader.",
+                "gradient, the same on both engines.",
                 "Inigo Quilez, \"Distance functions\"; Sebastian Lague, \"Coding Adventure: Simulating Fluids\" (fluid planet)"),
 
             new DemoInfo("10", "Sticky Membrane", "XPBD · Adhesion · Peeling", Deformables,
@@ -180,7 +180,7 @@ namespace PhysicsSim.Menu
                         "1-4: slab, beam, plate, bridge  ·  R: start again with other grains",
                         "Right panel: strength, grains, how uneven the glue is, what the colours show",
                         "Space: pause  ·  Wheel: zoom  ·  Middle drag: pan" },
-                "Time slows down while something is breaking, so the crack can be seen running. The colours are the ones a transparent model " +
+                "Turn on slow motion in the panel to see a crack running: it crosses the slab in a few milliseconds. The colours are the ones a transparent model " +
                 "shows between polarised filters: close bands mean stress changing quickly, and they gather at the tip of a cut. In Beam, compare the " +
                 "tension at the root with the one beam theory gives, and make it longer until it falls under its own weight.",
                 "Tadahiko Kawai, \"New discrete models\" (1978); Bolander & Saito, \"Fracture analyses using spring networks\" (1998)"),

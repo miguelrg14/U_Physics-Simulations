@@ -128,5 +128,97 @@ namespace PhysicsSim.FluidPlanet.Tests
             }
             Assert.AreEqual(cpuRadius / cpu.Count, gpuRadius / cpu.Count, 0.005f);
         }
+
+        static CpuFluid3D CpuEngine(Sph3DReference reference)
+        {
+            var s = reference.Settings;
+            var engine = new CpuFluid3D(s, reference.Px.Length, new Vector3(s.BoxX, s.BoxY, s.BoxZ));
+            var p = new Vector3[reference.Count];
+            for (int i = 0; i < reference.Count; i++) p[i] = new Vector3(reference.Px[i], reference.Py[i], reference.Pz[i]);
+            engine.Load(p, new Vector3[reference.Count], reference.Count);
+            return engine;
+        }
+
+        [Test]
+        public void TheCpuEngineMatchesTheReferenceOnThePlanet()
+        {
+            var settings = SmallPlanet();
+            settings.Substeps = 1;
+            var reference = new Sph3DReference(settings, 20000);
+            reference.AddShell(1.4f, 1.55f, 0.1f);
+            using var engine = CpuEngine(reference);
+            // Long enough to reach the ground, so the two collisions are compared too
+            for (int step = 0; step < 16; step++)
+            {
+                reference.Step(Dt / 4f);
+                engine.Step(Dt / 4f);
+                for (int i = 0; i < reference.Count; i++)
+                {
+                    if (step == 0) Assert.AreEqual(reference.Density[i], engine.Density(i).x, reference.Density[i] * 1e-4f);
+                    var p = engine.Position(i);
+                    Assert.AreEqual(reference.Px[i], p.x, 2e-3f);
+                    Assert.AreEqual(reference.Py[i], p.y, 2e-3f);
+                    Assert.AreEqual(reference.Pz[i], p.z, 2e-3f);
+                }
+            }
+        }
+
+        [Test]
+        public void TheCpuOceanFallsAndNeverEntersTheGround()
+        {
+            var settings = SmallPlanet();
+            var reference = new Sph3DReference(settings, 20000);
+            reference.AddShell(1.6f, 1.75f, 0.1f);
+            using var engine = CpuEngine(reference);
+            float start = 0;
+            for (int i = 0; i < engine.Count; i++) start += ((Vector3)engine.Position(i)).magnitude;
+            for (int step = 0; step < 150; step++)
+            {
+                engine.Step(Dt);
+                if (step % 25 != 0) continue;
+                for (int i = 0; i < engine.Count; i++)
+                {
+                    var p = engine.Position(i);
+                    Assert.GreaterOrEqual(settings.Planet.Distance(p.x, p.y, p.z), -1e-3f, "inside the ground");
+                }
+            }
+            float end = 0;
+            for (int i = 0; i < engine.Count; i++) end += ((Vector3)engine.Position(i)).magnitude;
+            Assert.Less(end / engine.Count, start / engine.Count - 0.2f, "the water fell");
+        }
+
+        [Test]
+        public void TheSceneRunsWithTheCpuEngine()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device");
+            Fluid3DEngine.ForceCpu = true;
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/09_FluidPlanet/Scenes/FL_FluidPlanet.unity");
+            var demo = UnityEngine.Object.FindAnyObjectByType<FluidPlanetDemo>();
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Call(string name, params object[] args) => typeof(FluidPlanetDemo).GetMethod(name, hidden).Invoke(demo, args);
+            T Field<T>(string name) => (T)typeof(FluidPlanetDemo).GetField(name, hidden).GetValue(demo);
+            try
+            {
+                Call("Awake");
+                Assert.IsNull(Field<string>("error"));
+                var scenario = typeof(FluidPlanetDemo).GetNestedType("Scenario", hidden);
+                foreach (var value in Enum.GetValues(scenario))
+                {
+                    Call("Load", value);
+                    for (int i = 0; i < 5; i++) Call("Update");
+                    Call("LateUpdate");
+                    var fluid = (CpuFluid3D)Field<Fluid3DEngine>("fluid");
+                    Assert.That(fluid.Count, Is.InRange(3000, 14000), $"{value}");
+                    for (int i = 0; i < fluid.Count; i++) Assert.IsFalse(float.IsNaN(fluid.Position(i).x), $"{value}");
+                    UnityEngine.Debug.Log($"COUNT planet {value} {fluid.Count}");
+                }
+            }
+            finally
+            {
+                Fluid3DEngine.ForceCpu = false;
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+                Call("OnDestroy");
+            }
+        }
     }
 }

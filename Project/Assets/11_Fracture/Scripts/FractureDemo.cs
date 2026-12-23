@@ -24,8 +24,8 @@ namespace PhysicsSim.Fracture
         Scenario scenario = Scenario.Slab;
         Look look = Look.Light;
         int grains = 600, regularity = 1, seed = 1;
-        float strength = 1f, unevenness = 0.4f, beamLength = 2.6f, notch = 0.8f, ballSpeed = 28f, ballRadius = 0.32f, speed = 0.5f;
-        bool slowMotion = true, paused;
+        float strength = 1f, unevenness = 0.4f, beamLength = 2.6f, notch = 0.8f, ballSpeed = 28f, ballRadius = 0.32f, speed = 1f;
+        bool slowMotion, paused;
 
         Solid solid;
         double[] xx, yy, xy;
@@ -100,9 +100,9 @@ namespace PhysicsSim.Fracture
                 else if (scenario == Scenario.Bridge) solid.Balls.Add(Scenarios.Ball(0.25, 5.2, 0, -5, ballRadius * 1.4));
             }
 
-            // While something is breaking, time slows down to a hundredth: a crack crosses the slab in a few milliseconds
+            // On request, time slows down to a tenth while something is breaking: a crack crosses the slab in a few milliseconds
             bool breaking = slowMotion && solid.Time - solid.LastBreak < 0.004;
-            pace = breaking ? 0.02f : Mathf.MoveTowards(pace, speed, Time.deltaTime * 0.35f);
+            pace = breaking ? Mathf.Min(speed, 0.1f) : Mathf.MoveTowards(pace, speed, Time.deltaTime * 2f);
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             owed += dt * pace;
             var watch = Stopwatch.StartNew();
@@ -276,7 +276,7 @@ namespace PhysicsSim.Fracture
             PanelGUI.Header("Look");
             look = PanelGUI.Toolbar(look, new[] { "Polarised", "Tension", "Pieces" });
             speed = PanelGUI.Slider("Time", speed, 0.05f, 1f, "0 %");
-            slowMotion = PanelGUI.Toggle("Slow down while it cracks", slowMotion);
+            slowMotion = PanelGUI.Toggle("Slow motion while it cracks", slowMotion);
 
             PanelGUI.Header("Results");
             PanelGUI.Value("Time now runs at", $"{shownPace * 100f:0.0} %");

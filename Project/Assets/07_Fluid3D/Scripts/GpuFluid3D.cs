@@ -5,24 +5,16 @@ using UnityEngine;
 namespace PhysicsSim.Fluid3D
 {
     /// <summary>
-    ///     Owns the GPU buffers and dispatches the kernels of PhysicsSim-Fluid3D.compute. The model and its settings are
+    ///     The engine in compute shaders. Owns the GPU buffers and dispatches the kernels of PhysicsSim-Fluid3D.compute. The model and its settings are
     ///     the ones of <see cref="Sph3DReference"/>; the grid covers the largest box the demo allows, so the box can
     ///     move without reallocating.
     /// </summary>
-    public sealed class GpuFluid3D : IDisposable
+    public sealed class GpuFluid3D : Fluid3DEngine
     {
         const int Threads = 256, ScanSize = 1024;
 
-        public readonly Sph3DSettings Settings;
-        public readonly int Capacity;
-        public int Count { get; private set; }
-
         /// <summary> Largest box, which sizes the grid </summary>
         public readonly Vector3 MaxBox;
-
-        /// <summary> Mouse force, in world space </summary>
-        public Vector3 InteractionPoint;
-        public float InteractionStrength, InteractionRadius = 1f;
 
         public ComputeBuffer Positions => positions;
         public ComputeBuffer Velocities => velocities;
@@ -78,14 +70,13 @@ namespace PhysicsSim.Fluid3D
             kIntegrate = shader.FindKernel("Integrate");
         }
 
-        public void Dispose()
+        public override void Dispose()
         {
             foreach (var b in new[] { positions, velocities, sortedPositions, sortedVelocities, newVelocities, densities, cellOf, rank, blockSums, cellCount, cellStart })
                 b?.Release();
         }
 
-        /// <summary> Uploads particles (positions and velocities as xyz triples) </summary>
-        public void Load(Vector3[] p, Vector3[] v, int count)
+        public override void Load(Vector3[] p, Vector3[] v, int count)
         {
             Count = Math.Min(count, Capacity);
             positions.SetData(p, 0, 0, Count);
@@ -108,7 +99,7 @@ namespace PhysicsSim.Fluid3D
             cellStart = new ComputeBuffer(numCells + 1, 4);
         }
 
-        public int CellCount => numCells;
+        public override int CellCount => numCells;
 
         void SetUniforms(float dt)
         {
@@ -178,7 +169,7 @@ namespace PhysicsSim.Fluid3D
             (velocities, sortedVelocities) = (sortedVelocities, velocities);
         }
 
-        public void Step(float dt)
+        public override void Step(float dt)
         {
             if (Count == 0) return;
             ConfigureGrid();

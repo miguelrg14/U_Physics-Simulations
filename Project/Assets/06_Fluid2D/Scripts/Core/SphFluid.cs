@@ -1,5 +1,9 @@
 // Miguel Rodríguez Gallego
 using System;
+using Unity.Burst;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
+using Unity.Mathematics;
 using PhysicsSim.Shared;
 
 namespace PhysicsSim.Fluid2D
@@ -9,7 +13,8 @@ namespace PhysicsSim.Fluid2D
     ///     difference to the rest density gives a pressure that pushes particles apart, and a second, "near" density
     ///     with a sharper kernel (Clavet et al. 2005) stops them from clumping. Viscosity blends nearby velocities.
     ///     Forces are written in the symmetric form, so every pair pushes equally both ways and momentum is conserved.
-    ///     Density and force passes run in parallel: each particle only writes its own entries.
+    ///     Density and force passes are Burst jobs, on all cores where there are any: each particle only writes its own
+    ///     entries, so the result does not depend on how many threads ran.
     /// </summary>
     public sealed class SphFluid
     {
@@ -108,12 +113,7 @@ namespace PhysicsSim.Fluid2D
             if (Count == 0) return;
             grid.Configure(MinX, MinY, MaxX, MaxY, SmoothingRadius);
             grid.Build(x, y, Count);
-
-            if (Parallel) Threads.For(0, Count, ComputeDensity);
-            else for (int i = 0; i < Count; i++) ComputeDensity(i);
-
-            if (Parallel) Threads.For(0, Count, ComputeAcceleration);
-            else for (int i = 0; i < Count; i++) ComputeAcceleration(i);
+            SolveForces(Parallel);
 
             for (int i = 0; i < Count; i++)
             {
@@ -125,95 +125,148 @@ namespace PhysicsSim.Fluid2D
             }
         }
 
-        void ComputeDensity(int i)
+        /// <summary> Density and then acceleration of every particle, from the grid already built </summary>
+        unsafe void SolveForces(bool parallel)
         {
-            float h = SmoothingRadius, h2 = h * h;
-            float d = 0, nd = 0;
-            float xi = x[i], yi = y[i];
-            int cx = grid.CellX(xi), cy = grid.CellY(yi);
-            for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(grid.Rows - 1, cy + 1); gy++)
-            for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(grid.Columns - 1, cx + 1); gx++)
+            float h = SmoothingRadius, h4 = h * h * h * h, h5 = MathF.Pow(h, 5);
+            fixed (float* px = x, py = y, pvx = vx, pvy = vy, pax = ax, pay = ay, pd = density, pnd = nearDensity, pp = pressure, pnp = nearPressure)
+            fixed (int* sorted = grid.Sorted, cellStart = grid.CellStart)
             {
-                int cell = gy * grid.Columns + gx;
-                for (int s = grid.CellStart[cell]; s < grid.CellStart[cell + 1]; s++)
+                var job = new ForceJob
                 {
-                    int j = grid.Sorted[s];
-                    float dx = x[j] - xi, dy = y[j] - yi, r2 = dx * dx + dy * dy;
-                    if (r2 >= h2) continue;
-                    float r = MathF.Sqrt(r2);
-                    // The particle itself counts too (r = 0): density is never zero
-                    d += Kernels.Spiky2(r, h);
-                    nd += Kernels.Spiky3(r, h);
+                    X = px, Y = py, Vx = pvx, Vy = pvy, Ax = pax, Ay = pay,
+                    Density = pd, NearDensity = pnd, Pressure = pp, NearPressure = pnp,
+                    Sorted = sorted, CellStart = cellStart, Columns = grid.Columns, Rows = grid.Rows,
+                    OriginX = MinX, OriginY = MinY, CellSize = grid.CellSize, H = h,
+                    Spiky2 = 6f / (MathF.PI * h4), Spiky2Slope = -12f / (MathF.PI * h4),
+                    Spiky3 = 10f / (MathF.PI * h5), Spiky3Slope = -30f / (MathF.PI * h5),
+                    Poly6 = 4f / (MathF.PI * MathF.Pow(h, 8)),
+                    RestDensity = RestDensity, Stiffness = Stiffness, NearStiffness = NearStiffness, Viscosity = Viscosity,
+                    GravityY = GravityY, InteractionStrength = InteractionStrength,
+                    InteractionX = InteractionX, InteractionY = InteractionY, InteractionRadius = InteractionRadius,
+                };
+                // The second pass reads the densities of the neighbours, so the first has to be complete
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    job.Forces = pass == 1;
+                    if (parallel && Threads.Available) job.ScheduleParallel(Count, 64, default).Complete();
+                    else job.Run(Count);
                 }
             }
-            density[i] = d;
-            nearDensity[i] = nd;
-            pressure[i] = Stiffness * (d - RestDensity);
-            nearPressure[i] = NearStiffness * nd;
         }
 
-        void ComputeAcceleration(int i)
+        [BurstCompile(CompileSynchronously = true)]
+        unsafe struct ForceJob : IJobFor
         {
-            float h = SmoothingRadius, h2 = h * h;
-            float axi = 0, ayi = 0;
-            float xi = x[i], yi = y[i];
-            float pi = pressure[i] / (density[i] * density[i]);
-            float npi = nearPressure[i] / (nearDensity[i] * nearDensity[i]);
-            int cx = grid.CellX(xi), cy = grid.CellY(yi);
-            for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(grid.Rows - 1, cy + 1); gy++)
-            for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(grid.Columns - 1, cx + 1); gx++)
+            [NativeDisableUnsafePtrRestriction] public float* X, Y, Vx, Vy, Ax, Ay, Density, NearDensity, Pressure, NearPressure;
+            [NativeDisableUnsafePtrRestriction] public int* Sorted, CellStart;
+            public int Columns, Rows;
+            public float OriginX, OriginY, CellSize, H, Spiky2, Spiky2Slope, Spiky3, Spiky3Slope, Poly6;
+            public float RestDensity, Stiffness, NearStiffness, Viscosity, GravityY;
+            public float InteractionStrength, InteractionX, InteractionY, InteractionRadius;
+            public bool Forces;
+
+            public void Execute(int i)
             {
-                int cell = gy * grid.Columns + gx;
-                for (int s = grid.CellStart[cell]; s < grid.CellStart[cell + 1]; s++)
-                {
-                    int j = grid.Sorted[s];
-                    if (j == i) continue;
-                    float dx = xi - x[j], dy = yi - y[j], r2 = dx * dx + dy * dy;
-                    if (r2 >= h2) continue;
-                    float r = MathF.Sqrt(r2);
-                    float nx, ny;
-                    if (r > 1e-6f) { nx = dx / r; ny = dy / r; }
-                    else
-                    {
-                        // Two particles on the same spot: separate them in an arbitrary but repeatable direction
-                        nx = (i < j ? 1f : -1f);
-                        ny = 0f;
-                    }
-
-                    // a_i = −Σ (P_i/ρ_i² + P_j/ρ_j²) ∇W: the same magnitude for the pair, opposite directions
-                    float shared = (pi + pressure[j] / (density[j] * density[j])) * Kernels.Spiky2Derivative(r, h)
-                                 + (npi + nearPressure[j] / (nearDensity[j] * nearDensity[j])) * Kernels.Spiky3Derivative(r, h);
-                    axi -= shared * nx;
-                    ayi -= shared * ny;
-
-                    // Viscosity: pull toward the neighbours' velocity
-                    float v = Viscosity * Kernels.Poly6(r, h);
-                    axi += (vx[j] - vx[i]) * v;
-                    ayi += (vy[j] - vy[i]) * v;
-                }
+                if (Forces) Accelerate(i);
+                else Measure(i);
             }
 
-            if (InteractionStrength != 0)
+            void Measure(int i)
             {
-                float dx = InteractionX - xi, dy = InteractionY - yi, d2 = dx * dx + dy * dy;
-                float R = InteractionRadius;
-                if (d2 < R * R)
+                float h = H, h2 = h * h;
+                float d = 0, nd = 0;
+                float xi = X[i], yi = Y[i];
+                int cx = math.clamp((int)((xi - OriginX) / CellSize), 0, Columns - 1);
+                int cy = math.clamp((int)((yi - OriginY) / CellSize), 0, Rows - 1);
+                int x0 = math.max(0, cx - 1), x1 = math.min(Columns - 1, cx + 1);
+                for (int gy = math.max(0, cy - 1); gy <= math.min(Rows - 1, cy + 1); gy++)
                 {
-                    // Toward the cursor (or away), strongest at the centre, and damp the motion a little so it holds
-                    float d = MathF.Sqrt(d2), falloff = 1f - d / R;
-                    if (d > 1e-6f)
+                    // The three cells of a row are one run of the sorted indices
+                    int row = gy * Columns, end = CellStart[row + x1 + 1];
+                    for (int s = CellStart[row + x0]; s < end; s++)
                     {
-                        axi += dx / d * InteractionStrength * falloff;
-                        ayi += dy / d * InteractionStrength * falloff;
+                        int j = Sorted[s];
+                        float dx = X[j] - xi, dy = Y[j] - yi, r2 = dx * dx + dy * dy;
+                        if (r2 >= h2) continue;
+                        float q = h - math.sqrt(r2);
+                        // The particle itself counts too (r = 0): density is never zero
+                        d += q * q * Spiky2;
+                        nd += q * q * q * Spiky3;
                     }
-                    axi -= vx[i] * falloff * 2f;
-                    ayi -= vy[i] * falloff * 2f;
-                    // Cancel gravity under the cursor so a pulled blob can float
-                    ayi -= GravityY * falloff * (InteractionStrength > 0 ? 1f : 0f);
                 }
+                Density[i] = d;
+                NearDensity[i] = nd;
+                Pressure[i] = Stiffness * (d - RestDensity);
+                NearPressure[i] = NearStiffness * nd;
             }
-            ax[i] = axi;
-            ay[i] = ayi;
+
+            void Accelerate(int i)
+            {
+                float h = H, h2 = h * h;
+                float axi = 0, ayi = 0;
+                float xi = X[i], yi = Y[i], vxi = Vx[i], vyi = Vy[i];
+                float pi = Pressure[i] / (Density[i] * Density[i]);
+                float npi = NearPressure[i] / (NearDensity[i] * NearDensity[i]);
+                int cx = math.clamp((int)((xi - OriginX) / CellSize), 0, Columns - 1);
+                int cy = math.clamp((int)((yi - OriginY) / CellSize), 0, Rows - 1);
+                int x0 = math.max(0, cx - 1), x1 = math.min(Columns - 1, cx + 1);
+                for (int gy = math.max(0, cy - 1); gy <= math.min(Rows - 1, cy + 1); gy++)
+                {
+                    int row = gy * Columns, end = CellStart[row + x1 + 1];
+                    for (int s = CellStart[row + x0]; s < end; s++)
+                    {
+                        int j = Sorted[s];
+                        if (j == i) continue;
+                        float dx = xi - X[j], dy = yi - Y[j], r2 = dx * dx + dy * dy;
+                        if (r2 >= h2) continue;
+                        float r = math.sqrt(r2);
+                        float nx, ny;
+                        if (r > 1e-6f) { nx = dx / r; ny = dy / r; }
+                        else
+                        {
+                            // Two particles on the same spot: separate them in an arbitrary but repeatable direction
+                            nx = (i < j ? 1f : -1f);
+                            ny = 0f;
+                        }
+
+                        // a_i = −Σ (P_i/ρ_i² + P_j/ρ_j²) ∇W: the same magnitude for the pair, opposite directions
+                        float q = h - r;
+                        float shared = (pi + Pressure[j] / (Density[j] * Density[j])) * (q * Spiky2Slope)
+                                     + (npi + NearPressure[j] / (NearDensity[j] * NearDensity[j])) * (q * q * Spiky3Slope);
+                        axi -= shared * nx;
+                        ayi -= shared * ny;
+
+                        // Viscosity: pull toward the neighbours' velocity
+                        float w = h2 - r2;
+                        float v = Viscosity * (w * w * w * Poly6);
+                        axi += (Vx[j] - vxi) * v;
+                        ayi += (Vy[j] - vyi) * v;
+                    }
+                }
+
+                if (InteractionStrength != 0)
+                {
+                    float dx = InteractionX - xi, dy = InteractionY - yi, d2 = dx * dx + dy * dy;
+                    float R = InteractionRadius;
+                    if (d2 < R * R)
+                    {
+                        // Toward the cursor (or away), strongest at the centre, and damp the motion a little so it holds
+                        float d = math.sqrt(d2), falloff = 1f - d / R;
+                        if (d > 1e-6f)
+                        {
+                            axi += dx / d * InteractionStrength * falloff;
+                            ayi += dy / d * InteractionStrength * falloff;
+                        }
+                        axi -= vxi * falloff * 2f;
+                        ayi -= vyi * falloff * 2f;
+                        // Cancel gravity under the cursor so a pulled blob can float
+                        ayi -= GravityY * falloff * (InteractionStrength > 0 ? 1f : 0f);
+                    }
+                }
+                Ax[i] = axi;
+                Ay[i] = ayi;
+            }
         }
 
         void Collide(int i)
@@ -261,8 +314,7 @@ namespace PhysicsSim.Fluid2D
         {
             grid.Configure(MinX, MinY, MaxX, MaxY, SmoothingRadius);
             grid.Build(x, y, Count);
-            for (int i = 0; i < Count; i++) ComputeDensity(i);
-            for (int i = 0; i < Count; i++) ComputeAcceleration(i);
+            SolveForces(false);
         }
     }
 }

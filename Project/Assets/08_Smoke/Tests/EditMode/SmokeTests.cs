@@ -148,5 +148,36 @@ namespace PhysicsSim.Smoke.Tests
             // Halfway between two centres: the average
             Assert.AreEqual(0.5f * (grid.Smoke[grid.Index(3, 2)] + grid.Smoke[grid.Index(4, 2)]), grid.SampleScalar(grid.Smoke, 4f, 2.5f), 1e-4f);
         }
+
+        /// <summary> Numbers taken from the plain C# loops before they became Burst jobs </summary>
+        [TestCase(PressureSolver.GaussSeidel, 9.380589, 16.32222, 145.2746, 118.4527, 46.8127, 198.6959, 24.36245, 6086.235, 4611.1, 847.196)]
+        [TestCase(PressureSolver.Jacobi, 9.384265, 16.33271, 131.1611, 97.1164, 31.7038, 204.0677, 24.68621, 6102.077, 4688.605, 780.931)]
+        [TestCase(PressureSolver.SOR, 9.392972, 16.35309, 2997.305, 548.0827, 4617.59, 186.494, 23.52014, 12850.56, 4762.54, 146657.2)]
+        public void TheBurstJobsGiveWhatThePlainLoopsGave(PressureSolver solver, double smoke1, double y1, double u1, double v1, double p1,
+            double smoke30, double y30, double u30, double v30, double p30)
+        {
+            var grid = new SmokeGrid(160, 90, 0.1f) { Solver = solver };
+            grid.SetSolidDisc(80, 60, 8);
+            if (solver == PressureSolver.SOR) grid.Inflow = 1.5f;
+            static double Sum(float[] field)
+            {
+                double s = 0;
+                foreach (float f in field) s += Math.Abs(f);
+                return s;
+            }
+            for (int step = 1; step <= 30; step++)
+            {
+                grid.Splat(80, 6, 5, 0.25f, 1.2f, 0, 0);
+                grid.Splat(6, 40, 3, 0.3f, 0.6f, 6, 0.4f);
+                grid.Step(Dt);
+                if (step != 1 && step != 30) continue;
+                double tolerance = step == 1 ? 2e-4 : 0.01;
+                Assert.AreEqual(step == 1 ? smoke1 : smoke30, grid.TotalSmoke(), (step == 1 ? smoke1 : smoke30) * tolerance, "smoke");
+                Assert.AreEqual(step == 1 ? y1 : y30, grid.SmokeCenterY(), (step == 1 ? y1 : y30) * tolerance, "height");
+                Assert.AreEqual(step == 1 ? u1 : u30, Sum(grid.U), (step == 1 ? u1 : u30) * tolerance, "u");
+                Assert.AreEqual(step == 1 ? v1 : v30, Sum(grid.V), (step == 1 ? v1 : v30) * tolerance, "v");
+                Assert.AreEqual(step == 1 ? p1 : p30, Sum(grid.Pressure), (step == 1 ? p1 : p30) * tolerance, "pressure");
+            }
+        }
     }
 }

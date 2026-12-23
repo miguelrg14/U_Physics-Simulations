@@ -1,4 +1,4 @@
-# 07 · Fluido SPH 3D en GPU
+# 07 · Fluido SPH 3D
 
 Escena `FL_Fluid3D` · código en `Project/Assets/07_Fluid3D`.
 
@@ -48,6 +48,22 @@ mismo buffer que la simulación y monta un quad orientado a cámara. El fragment
 
 La CPU solo lee estadísticas (densidad media y máxima) con `AsyncGPUReadback` cada 0,2 s, sin bloquear.
 
+## Motor en CPU (sin compute shaders)
+
+WebGL 2 no tiene compute shaders. Ahí corre `CpuFluid3D`: un job de Burst en un hilo, con el mismo modelo y
+los mismos parámetros.
+
+- Los mismos escenarios en un depósito de 0,57 veces el lado: la presa son ~6.600 partículas (36.000 en GPU).
+- Cada subpaso: counting sort por celda; cada pareja se visita **una sola vez**; las parejas a menos de `h` se
+  guardan en una lista, sin saltos en el bucle de búsqueda; las fuerzas salen de esa lista, iguales y opuestas.
+- Las partículas se dibujan con una malla de 4 vértices por partícula que la CPU reescribe cada frame.
+- Un paso fijo por frame como máximo: si va lento, se ve a cámara lenta.
+
+En escritorio el panel deja elegir motor. `-fluidEngine cpu` fuerza este, `-fluidScenario Waves` elige escenario.
+
+Se comparó con hacer la simulación en fragment shaders. Una pasada de vecinos para 8.192 partículas tarda
+1,45 ms en una Intel UHD, sin contar la rejilla. La versión CPU es mucho más simple y se puede testear aquí.
+
 ## Referencia en CPU y tests
 
 `Sph3DReference` es el mismo algoritmo en C# (rejilla, counting sort, densidad, fuerzas). Sirvió para ajustar
@@ -66,6 +82,13 @@ Tests de GPU (se ignoran sin dispositivo gráfico, p. ej. con `-nographics`):
 - las densidades coinciden (±0,01 %), emparejando partículas por posición porque el orden dentro de una celda
   depende de los atómicos;
 - tras medio segundo de simulación, el centro de masas coincide (±1 cm).
+
+Tests del motor en CPU contra `Sph3DReference`:
+
+- tras un paso, densidades (±0,01 %), velocidades (±0,002 m/s) y posiciones (±0,05 mm);
+- conserva el momento;
+- tras 4 s reposa a la misma altura que la referencia (±10 %), cerca de `ρ₀` y sin salir de la caja;
+- la escena funciona con este motor en los cuatro escenarios (necesita dispositivo gráfico).
 
 ## Bug encontrado
 

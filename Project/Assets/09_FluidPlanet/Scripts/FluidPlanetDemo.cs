@@ -1,4 +1,6 @@
 // Miguel Rodríguez Gallego
+using Unity.Collections;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -15,12 +17,18 @@ namespace PhysicsSim.FluidPlanet
         const float Spacing = 0.1f;
         const int Capacity = 1 << 16;
         const float Space = 10f;
+        /// <summary> Length of everything on the CPU engine, against the compute one: about half the particles </summary>
+        const float CpuSize = 0.68f;
 
         enum Scenario { Ocean, DeepOcean, Comet, Rain }
 
         readonly PlanetSdf planet = new PlanetSdf();
         Sph3DSettings settings;
-        GpuFluid3D fluid;
+        Fluid3DEngine fluid;
+        FluidEngineKind engine;
+        float size = 1f;
+        /// <summary> Terrain height as the panel shows it, for a planet of the full size </summary>
+        float terrain = 0.45f;
         ParticleRenderer3D particles;
         Scenario scenario = Scenario.Ocean;
         bool paused;
@@ -35,6 +43,7 @@ namespace PhysicsSim.FluidPlanet
         Camera cam;
 
         float meanDensity, maxDensity, nextReadback, frameMs;
+        double simulationMs;
         bool readbackPending;
 
         void Awake()
@@ -55,7 +64,6 @@ namespace PhysicsSim.FluidPlanet
                 cam.backgroundColor = new Color32(6, 8, 14, 255);
                 if (!cam.TryGetComponent(out orbit)) orbit = cam.gameObject.AddComponent<OrbitCamera>();
                 orbit.Target = Vector3.zero;
-                orbit.Distance = 12f;
                 orbit.Yaw = 20f;
                 orbit.Pitch = 20f;
             }
@@ -63,11 +71,6 @@ namespace PhysicsSim.FluidPlanet
             var shader = Resources.Load<Shader>("PhysicsSim-Planet");
             if (shader != null) planetMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
 
-            if (!GpuFluid3D.Supported)
-            {
-                error = "This fluid runs in compute shaders, which web builds and some devices do not have. Open the project in Unity or make a desktop build to see it.";
-                return;
-            }
             particles = new ParticleRenderer3D
             {
                 Radius = Spacing * 0.6f,
@@ -75,7 +78,35 @@ namespace PhysicsSim.FluidPlanet
                 Mid = new Color32(40, 140, 210, 255),
                 Fast = new Color32(230, 245, 255, 255),
             };
-            fluid = new GpuFluid3D(settings, Capacity, new Vector3(Space, Space, Space)) { InteractionRadius = 1.2f };
+            engine = Fluid3DEngine.Preferred;
+            if (!particles.CanDraw(engine))
+            {
+                error = "This device can run neither of the two engines of this fluid: its graphics cannot draw the particles.";
+                return;
+            }
+            // For captures and comparisons: -fluidScenario Ocean|DeepOcean|Comet|Rain
+            if (System.Enum.TryParse(Fluid3DEngine.Argument("-fluidScenario"), true, out Scenario first)) scenario = first;
+            CreateEngine();
+        }
+
+        /// <summary> The chosen engine, with the planet, the mouse and the camera in its size </summary>
+        void CreateEngine()
+        {
+            fluid?.Dispose();
+            size = engine == FluidEngineKind.Compute ? 1f : CpuSize;
+            planet.Radius = 2.5f * size;
+            planet.Amplitude = terrain * size;
+            meshAmplitude = -1f;
+            settings.BoxX = settings.BoxY = settings.BoxZ = Space * size;
+            settings.BoxBottom = -0.5f * Space * size;
+            var box = Vector3.one * (Space * size);
+            fluid = engine == FluidEngineKind.Compute
+                ? new GpuFluid3D(settings, Capacity, box)
+                : new CpuFluid3D(settings, 20000, box);
+            fluid.InteractionRadius = 1.2f * size;
+            if (orbit != null) orbit.Distance = 12f * size;
+            meanDensity = maxDensity = 0;
+            readbackPending = false;
             Load(scenario);
         }
 
@@ -94,21 +125,23 @@ namespace PhysicsSim.FluidPlanet
             settings.RestDensity = Sph3DSettings.LatticeDensity(Spacing, settings.SmoothingRadius);
             var cpu = new Sph3DReference(settings, Capacity);
             float top = planet.Radius + planet.Amplitude;
+            bool compute = engine == FluidEngineKind.Compute;
+            float k = size;
             switch (value)
             {
                 case Scenario.Ocean:
                     cpu.AddShell(top, top + 0.1f, Spacing);
                     break;
                 case Scenario.DeepOcean:
-                    cpu.AddShell(top, top + 0.25f, Spacing);
+                    cpu.AddShell(top, top + (compute ? 0.25f : 0.15f), Spacing);
                     break;
                 case Scenario.Comet:
                     cpu.AddShell(top, top + 0.08f, Spacing);
-                    AddBall(cpu, new Vector3(4.2f, 1.6f, -0.5f), 0.9f, new Vector3(-7f, -1f, 2.5f));
+                    AddBall(cpu, new Vector3(4.2f, 1.6f, -0.5f) * k, 0.9f * k, new Vector3(-7f, -1f, 2.5f) * k);
                     break;
                 default:
                     // A cloud far above the ground: it falls as rain and gathers in the basins
-                    cpu.AddShell(4.2f, 4.45f, Spacing);
+                    cpu.AddShell(4.2f * k, compute ? 4.45f : 4.2f * k + 0.07f, Spacing);
                     break;
             }
             var p = new Vector3[cpu.Count];
@@ -144,7 +177,7 @@ namespace PhysicsSim.FluidPlanet
             {
                 // Grab where the cursor's ray first touches a sphere just above the ground, else the plane through the centre
                 var ray = cam.ScreenPointToRay(LabInput.MousePosition);
-                float grabRadius = planet.Radius + 0.4f;
+                float grabRadius = planet.Radius + 0.4f * size;
                 Vector3 point;
                 float b = Vector3.Dot(ray.origin, ray.direction), c = ray.origin.sqrMagnitude - grabRadius * grabRadius;
                 float disc = b * b - c;
@@ -159,7 +192,10 @@ namespace PhysicsSim.FluidPlanet
             }
 
             if (paused) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             fluid.Step(TimeStep);
+            double ms = watch.Elapsed.TotalMilliseconds;
+            simulationMs = simulationMs <= 0 ? ms : simulationMs + (ms - simulationMs) * 0.05;
             RequestStatistics();
         }
 
@@ -167,22 +203,32 @@ namespace PhysicsSim.FluidPlanet
         {
             if (readbackPending || Time.unscaledTime < nextReadback) return;
             nextReadback = Time.unscaledTime + 0.25f;
+            if (fluid is CpuFluid3D local)
+            {
+                Measure(local.Densities.GetSubArray(0, local.Count));
+                return;
+            }
             readbackPending = true;
-            float rest = settings.RestDensity;
-            AsyncGPUReadback.Request(fluid.Densities, fluid.Count * 8, 0, request =>
+            var source = (GpuFluid3D)fluid;
+            AsyncGPUReadback.Request(source.Densities, source.Count * 8, 0, request =>
             {
                 readbackPending = false;
-                if (request.hasError || this == null) return;
-                var data = request.GetData<Vector2>();
-                float sum = 0, max = 0;
-                for (int i = 0; i < data.Length; i++)
-                {
-                    sum += data[i].x;
-                    max = Mathf.Max(max, data[i].x);
-                }
-                meanDensity = data.Length > 0 ? sum / data.Length / rest : 0;
-                maxDensity = max / rest;
+                // The engine may have been changed while the values were on their way
+                if (request.hasError || this == null || fluid != source) return;
+                Measure(request.GetData<float2>());
             });
+        }
+
+        void Measure(NativeArray<float2> data)
+        {
+            float sum = 0, max = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                sum += data[i].x;
+                max = Mathf.Max(max, data[i].x);
+            }
+            meanDensity = data.Length > 0 ? sum / data.Length / settings.RestDensity : 0;
+            maxDensity = max / settings.RestDensity;
         }
 
         // ------------------------------------------------------------------ drawing
@@ -213,7 +259,7 @@ namespace PhysicsSim.FluidPlanet
             }
             shapes.Render();
 
-            particles?.Draw(fluid, new Bounds(Vector3.zero, Vector3.one * Space * 1.2f));
+            particles?.Draw(fluid, new Bounds(Vector3.zero, Vector3.one * (Space * size * 1.2f)));
         }
 
         // ------------------------------------------------------------------ UI
@@ -221,12 +267,28 @@ namespace PhysicsSim.FluidPlanet
         void OnGUI()
         {
             PanelGUI.Begin();
-            PanelGUI.Title("Fluid Planet", "SPH with radial gravity over an SDF");
+            PanelGUI.Title("Fluid Planet", "Radial gravity over an SDF. " + Fluid3DEngine.Describe(engine));
             if (error != null)
             {
                 PanelGUI.Text(error);
                 PanelGUI.End();
                 return;
+            }
+
+            PanelGUI.Value("Particles", fluid.Count.ToString("N0"));
+            // The compute engine only queues the work here, so its time says nothing
+            if (engine == FluidEngineKind.Cpu) PanelGUI.Value("Simulation per frame", $"{simulationMs:0.0} ms");
+            PanelGUI.Value("Frame", $"{frameMs:0.0} ms · {1000f / Mathf.Max(frameMs, 0.01f):0} fps");
+
+            if (GpuFluid3D.Supported)
+            {
+                PanelGUI.Header("Engine");
+                var e = PanelGUI.Toolbar(engine, new[] { "Compute (GPU)", "Burst (CPU)" });
+                if (e != engine && particles.CanDraw(e))
+                {
+                    engine = e;
+                    CreateEngine();
+                }
             }
 
             PanelGUI.Header("Scenario");
@@ -235,8 +297,12 @@ namespace PhysicsSim.FluidPlanet
 
             PanelGUI.Header("Planet");
             settings.Gravity = -PanelGUI.Slider("Surface gravity", -settings.Gravity, 0f, 25f, "0.0");
-            float amplitude = PanelGUI.Slider("Terrain height", planet.Amplitude, 0f, 0.6f, "0.00");
-            if (!Mathf.Approximately(amplitude, planet.Amplitude)) planet.Amplitude = amplitude;
+            float height = PanelGUI.Slider("Terrain height", terrain, 0f, 0.6f, "0.00");
+            if (!Mathf.Approximately(height, terrain))
+            {
+                terrain = height;
+                planet.Amplitude = terrain * size;
+            }
 
             PanelGUI.Header("Fluid");
             settings.Stiffness = PanelGUI.LogSlider("Pressure stiffness", settings.Stiffness, 10f, 1000f, "0");
@@ -251,10 +317,8 @@ namespace PhysicsSim.FluidPlanet
             particles.Mode = PanelGUI.Toolbar(particles.Mode, new[] { "Speed", "Density" });
 
             PanelGUI.Header("Statistics");
-            PanelGUI.Value("Particles", fluid.Count.ToString("N0"));
             PanelGUI.Value("Grid", $"{fluid.CellCount:N0} cells");
             PanelGUI.Value("Density mean · max", $"{meanDensity:0.00}× · {maxDensity:0.00}×");
-            PanelGUI.Value("Frame", $"{frameMs:0.0} ms");
 
             GUILayout.BeginHorizontal();
             if (PanelGUI.Button(paused ? "Play (Space)" : "Pause (Space)")) paused = !paused;

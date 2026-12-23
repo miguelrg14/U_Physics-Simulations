@@ -1,5 +1,9 @@
 // Miguel Rodríguez Gallego
 using System;
+using Unity.Burst;
+using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
+using Unity.Mathematics;
 using PhysicsSim.Shared;
 
 namespace PhysicsSim.Smoke
@@ -87,16 +91,9 @@ namespace PhysicsSim.Smoke
 
         // ------------------------------------------------------------------ sampling
 
-        /// <summary> Bilinear sample of a field stored at (i + ox, j + oy) · cell, with a grid of nx × ny samples </summary>
-        static float Sample(float[] field, int nx, int ny, float ox, float oy, float x, float y)
+        static unsafe float Sample(float[] field, int nx, int ny, float ox, float oy, float x, float y)
         {
-            float fx = Math.Clamp(x - ox, 0f, nx - 1.001f), fy = Math.Clamp(y - oy, 0f, ny - 1.001f);
-            int i = (int)fx, j = (int)fy;
-            float tx = fx - i, ty = fy - j;
-            int k = j * nx + i;
-            float a = field[k] + (field[k + 1] - field[k]) * tx;
-            float b = field[k + nx] + (field[k + nx + 1] - field[k + nx]) * tx;
-            return a + (b - a) * ty;
+            fixed (float* f = field) return Sample(f, nx, ny, ox, oy, x, y);
         }
 
         /// <summary> Positions in cell units: cell (i, j) spans [i, i + 1] × [j, j + 1] </summary>
@@ -114,58 +111,184 @@ namespace PhysicsSim.Smoke
             ApplyBoundaries();
         }
 
-        void ApplyForces(float dt)
+        /// <summary> The loops that take the time, as Burst jobs over the rows of the grid </summary>
+        enum Work { Buoyancy, Curl, Confinement, Relax, AdvectU, AdvectV, AdvectScalars }
+
+        [BurstCompile(CompileSynchronously = true)]
+        unsafe struct RowJob : IJobFor
         {
-            // Buoyancy on v faces: hot smoke rises, dense smoke sinks (averaged from the two cells sharing the face)
-            Threads.For(1, Height, j =>
+            [NativeDisableUnsafePtrRestriction] public float* U, V, Smoke, Temperature, Divergence, From, To, U2, V2, Smoke2, Temperature2;
+            [NativeDisableUnsafePtrRestriction] public byte* Solid;
+            public Work Work;
+            public int Width, Height, Parity;
+            public float Dt, CellSize, Buoyancy, Weight, Strength, Omega, Steps, Keep;
+
+            public void Execute(int j)
             {
+                switch (Work)
+                {
+                    case Work.Buoyancy: Buoy(j); break;
+                    case Work.Curl: Curl(j); break;
+                    case Work.Confinement: Confine(j); break;
+                    case Work.Relax: Relax(j); break;
+                    case Work.AdvectU: AdvectU(j); break;
+                    case Work.AdvectV: AdvectV(j); break;
+                    default: AdvectScalars(j); break;
+                }
+            }
+
+            // Buoyancy on v faces: hot smoke rises, dense smoke sinks (averaged from the two cells sharing the face)
+            void Buoy(int j)
+            {
+                if (j == 0) return;
                 for (int i = 0; i < Width; i++)
                 {
-                    int below = Index(i, j - 1), above = Index(i, j);
+                    int below = (j - 1) * Width + i, above = j * Width + i;
                     float t = 0.5f * (Temperature[below] + Temperature[above]);
                     float s = 0.5f * (Smoke[below] + Smoke[above]);
-                    V[IndexV(i, j)] += (Buoyancy * t - Weight * s) * dt;
+                    V[above] += (Buoyancy * t - Weight * s) * Dt;
                 }
-            });
-            if (VorticityStrength > 0) VorticityConfinement(dt);
-        }
+            }
 
-        /// <summary>
-        ///     Semi-Lagrangian advection smooths small swirls away. Vorticity confinement finds where the curl is
-        ///     concentrated and pushes around it, giving the lost detail back (Fedkiw, Stam &amp; Jensen 2001)
-        /// </summary>
-        void VorticityConfinement(float dt)
-        {
-            var curl = pressureOld; // scratch: the projection overwrites it anyway
-            float h = CellSize;
-            Threads.For(0, Height, j =>
+            void Curl(int j)
             {
                 for (int i = 0; i < Width; i++)
                 {
                     float x = i + 0.5f, y = j + 0.5f;
-                    float dvdx = (SampleV(x + 1, y) - SampleV(x - 1, y)) / (2 * h);
-                    float dudy = (SampleU(x, y + 1) - SampleU(x, y - 1)) / (2 * h);
-                    curl[Index(i, j)] = dvdx - dudy;
+                    float dvdx = (SampleV(x + 1, y) - SampleV(x - 1, y)) / (2 * CellSize);
+                    float dudy = (SampleU(x, y + 1) - SampleU(x, y - 1)) / (2 * CellSize);
+                    To[j * Width + i] = dvdx - dudy;
                 }
-            });
-            Threads.For(1, Height - 1, j =>
+            }
+
+            // The curl is in From
+            void Confine(int j)
             {
+                if (j == 0 || j == Height - 1) return;
+                float h = CellSize;
                 for (int i = 1; i < Width - 1; i++)
                 {
-                    float gx = (MathF.Abs(curl[Index(i + 1, j)]) - MathF.Abs(curl[Index(i - 1, j)])) / (2 * h);
-                    float gy = (MathF.Abs(curl[Index(i, j + 1)]) - MathF.Abs(curl[Index(i, j - 1)])) / (2 * h);
-                    float length = MathF.Sqrt(gx * gx + gy * gy) + 1e-5f;
+                    int c = j * Width + i;
+                    float gx = (math.abs(From[c + 1]) - math.abs(From[c - 1])) / (2 * h);
+                    float gy = (math.abs(From[c + Width]) - math.abs(From[c - Width])) / (2 * h);
+                    float length = math.sqrt(gx * gx + gy * gy) + 1e-5f;
                     gx /= length; gy /= length;
-                    float w = curl[Index(i, j)];
+                    float w = From[c];
                     // f = ε h (N × ω), with ω along z
-                    float fx = VorticityStrength * h * gy * w, fy = -VorticityStrength * h * gx * w;
+                    float fx = Strength * h * gy * w, fy = -Strength * h * gx * w;
                     // Spread the cell force to its faces
-                    U[IndexU(i, j)] += 0.5f * fx * dt;
-                    U[IndexU(i + 1, j)] += 0.5f * fx * dt;
-                    V[IndexV(i, j)] += 0.5f * fy * dt;
-                    V[IndexV(i, j + 1)] += 0.5f * fy * dt;
+                    int u = j * (Width + 1) + i;
+                    U[u] += 0.5f * fx * Dt;
+                    U[u + 1] += 0.5f * fx * Dt;
+                    V[c] += 0.5f * fy * Dt;
+                    V[c + Width] += 0.5f * fy * Dt;
                 }
-            });
+            }
+
+            /// <summary> One update of q: the average of the fluid neighbours minus the divergence term </summary>
+            void Relax(int j)
+            {
+                // Jacobi takes every cell from the old values; red-black takes one colour, in place
+                bool all = Parity < 0;
+                int start = all ? 0 : (j + Parity) & 1, step = all ? 1 : 2;
+                float h2 = CellSize * CellSize;
+                for (int i = start; i < Width; i += step)
+                {
+                    int c = j * Width + i;
+                    if (Solid[c] != 0) { To[c] = 0; continue; }
+                    float sum = 0;
+                    int n = 0;
+                    if (i > 0 && Solid[c - 1] == 0) { sum += From[c - 1]; n++; }
+                    if (i < Width - 1 && Solid[c + 1] == 0) { sum += From[c + 1]; n++; }
+                    if (j > 0 && Solid[c - Width] == 0) { sum += From[c - Width]; n++; }
+                    if (j < Height - 1 && Solid[c + Width] == 0) { sum += From[c + Width]; n++; }
+                    if (n == 0) { To[c] = 0; continue; }
+                    float target = (sum - Divergence[c] * h2) / n;
+                    To[c] = From[c] + Omega * (target - From[c]);
+                }
+            }
+
+            void AdvectU(int j)
+            {
+                for (int i = 0; i <= Width; i++)
+                {
+                    var b = Backtrace(i, j + 0.5f);
+                    U2[j * (Width + 1) + i] = SampleU(b.x, b.y);
+                }
+            }
+
+            void AdvectV(int j)
+            {
+                for (int i = 0; i < Width; i++)
+                {
+                    var b = Backtrace(i + 0.5f, j);
+                    V2[j * Width + i] = SampleV(b.x, b.y);
+                }
+            }
+
+            void AdvectScalars(int j)
+            {
+                for (int i = 0; i < Width; i++)
+                {
+                    int c = j * Width + i;
+                    if (Solid[c] != 0) { Smoke2[c] = 0; Temperature2[c] = 0; continue; }
+                    var b = Backtrace(i + 0.5f, j + 0.5f);
+                    Smoke2[c] = Sample(Smoke, Width, Height, 0.5f, 0.5f, b.x, b.y) * Keep;
+                    Temperature2[c] = Sample(Temperature, Width, Height, 0.5f, 0.5f, b.x, b.y) * Keep;
+                }
+            }
+
+            float SampleU(float x, float y) => Sample(U, Width + 1, Height, 0f, 0.5f, x, y);
+            float SampleV(float x, float y) => Sample(V, Width, Height + 1, 0.5f, 0f, x, y);
+
+            /// <summary> Where the fluid now at (x, y) came from, one step ago (second-order Runge-Kutta trace) </summary>
+            float2 Backtrace(float x, float y)
+            {
+                float ux = SampleU(x, y), vy = SampleV(x, y);
+                float mx = x - 0.5f * Steps * ux, my = y - 0.5f * Steps * vy;
+                return new float2(x - Steps * SampleU(mx, my), y - Steps * SampleV(mx, my));
+            }
+        }
+
+        /// <summary> Bilinear sample of a field stored at (i + ox, j + oy) · cell, with a grid of nx × ny samples </summary>
+        static unsafe float Sample(float* field, int nx, int ny, float ox, float oy, float x, float y)
+        {
+            float fx = math.clamp(x - ox, 0f, nx - 1.001f), fy = math.clamp(y - oy, 0f, ny - 1.001f);
+            int i = (int)fx, j = (int)fy;
+            float tx = fx - i, ty = fy - j;
+            int k = j * nx + i;
+            float a = field[k] + (field[k + 1] - field[k]) * tx;
+            float b = field[k + nx] + (field[k + nx + 1] - field[k + nx]) * tx;
+            return a + (b - a) * ty;
+        }
+
+        /// <summary> Runs a job over its rows: on all cores where there are any </summary>
+        static void Rows(RowJob job, int rows)
+        {
+            if (Threads.Available) job.ScheduleParallel(rows, 4, default).Complete();
+            else job.Run(rows);
+        }
+
+        unsafe void ApplyForces(float dt)
+        {
+            fixed (float* u = U, v = V, smoke = Smoke, temperature = Temperature, curl = pressureOld) // curl is scratch: the projection overwrites it anyway
+            {
+                var job = new RowJob
+                {
+                    Work = Work.Buoyancy, U = u, V = v, Smoke = smoke, Temperature = temperature, From = curl, To = curl,
+                    Width = Width, Height = Height, Dt = dt, CellSize = CellSize, Buoyancy = Buoyancy, Weight = Weight,
+                    Strength = VorticityStrength,
+                };
+                Rows(job, Height);
+                if (VorticityStrength <= 0) return;
+                // Semi-Lagrangian advection smooths small swirls away. Vorticity confinement finds where the curl is
+                // concentrated and pushes around it, giving the lost detail back (Fedkiw, Stam & Jensen 2001)
+                job.Work = Work.Curl;
+                Rows(job, Height);
+                // One row writes the faces it shares with the next, so this pass stays on one thread
+                job.Work = Work.Confinement;
+                job.Run(Height);
+            }
         }
 
         /// <summary> Velocity divergence per cell, in 1/s </summary>
@@ -207,34 +330,7 @@ namespace PhysicsSim.Smoke
             DivergenceBeforeProjection = MeanAbsDivergence();
             float h = CellSize, h2 = h * h;
 
-            // Warm start from last step's pressure: it changes little from frame to frame
-            switch (Solver)
-            {
-                case PressureSolver.Jacobi:
-                    for (int it = 0; it < PressureIterations; it++)
-                    {
-                        Array.Copy(Pressure, pressureOld, Pressure.Length);
-                        Threads.For(0, Height, j =>
-                        {
-                            for (int i = 0; i < Width; i++) Relax(i, j, pressureOld, Pressure, h2, 1f);
-                        });
-                    }
-                    break;
-                default:
-                    float omega = Solver == PressureSolver.SOR ? Overrelaxation : 1f;
-                    // Red-black ordering: a cell's four neighbours all have the other colour, so each half sweep
-                    // updates in place with no races and can run in parallel, deterministically
-                    for (int it = 0; it < PressureIterations; it++)
-                    for (int colour = 0; colour < 2; colour++)
-                    {
-                        int parity = colour;
-                        Threads.For(0, Height, j =>
-                        {
-                            for (int i = (j + parity) & 1; i < Width; i += 2) Relax(i, j, Pressure, Pressure, h2, omega);
-                        });
-                    }
-                    break;
-            }
+            Solve();
 
             // Subtract the gradient on faces between two fluid cells
             float inv = 1f / h;
@@ -251,67 +347,61 @@ namespace PhysicsSim.Smoke
             ResidualDivergence = MeanAbsDivergence();
         }
 
-        /// <summary> One update of q at a cell: the average of its fluid neighbours minus the divergence term </summary>
-        void Relax(int i, int j, float[] from, float[] to, float h2, float omega)
+        /// <summary> The iterations of the chosen solver on the pressure, warm started from last step's </summary>
+        unsafe void Solve()
         {
-            int c = Index(i, j);
-            if (Solid[c]) { to[c] = 0; return; }
-            float sum = 0;
-            int n = 0;
-            if (!IsSolid(i - 1, j)) { sum += from[c - 1]; n++; }
-            if (!IsSolid(i + 1, j)) { sum += from[c + 1]; n++; }
-            if (!IsSolid(i, j - 1)) { sum += from[c - Width]; n++; }
-            if (!IsSolid(i, j + 1)) { sum += from[c + Width]; n++; }
-            if (n == 0) { to[c] = 0; return; }
-            float target = (sum - Divergence[c] * h2) / n;
-            to[c] = from[c] + omega * (target - from[c]);
+            fixed (float* pressure = Pressure, old = pressureOld, divergence = Divergence)
+            fixed (bool* solid = Solid)
+            {
+                var job = new RowJob
+                {
+                    Work = Work.Relax, Divergence = divergence, From = pressure, To = pressure, Solid = (byte*)solid,
+                    Width = Width, Height = Height, CellSize = CellSize, Omega = Solver == PressureSolver.SOR ? Overrelaxation : 1f,
+                };
+                if (Solver == PressureSolver.Jacobi)
+                {
+                    job.From = old;
+                    job.Parity = -1;
+                    for (int it = 0; it < PressureIterations; it++)
+                    {
+                        Array.Copy(Pressure, pressureOld, Pressure.Length);
+                        Rows(job, Height);
+                    }
+                    return;
+                }
+                // Red-black ordering: a cell's four neighbours all have the other colour, so each half sweep
+                // updates in place with no races and can run in parallel, deterministically
+                for (int it = 0; it < PressureIterations; it++)
+                for (int colour = 0; colour < 2; colour++)
+                {
+                    job.Parity = colour;
+                    Rows(job, Height);
+                }
+            }
         }
 
-        void Advect(float dt)
+        unsafe void Advect(float dt)
         {
-            float steps = dt / CellSize; // velocity in cells per second times dt
-            Threads.For(0, Height, j =>
+            fixed (float* u = U, v = V, smoke = Smoke, temperature = Temperature, nu = u2, nv = v2, ns = smoke2, nt = temperature2)
+            fixed (bool* solid = Solid)
             {
-                for (int i = 0; i <= Width; i++)
+                var job = new RowJob
                 {
-                    float x = i, y = j + 0.5f;
-                    var (bx, by) = Backtrace(x, y, steps);
-                    u2[IndexU(i, j)] = SampleU(bx, by);
-                }
-            });
-            Threads.For(0, Height + 1, j =>
-            {
-                for (int i = 0; i < Width; i++)
-                {
-                    float x = i + 0.5f, y = j;
-                    var (bx, by) = Backtrace(x, y, steps);
-                    v2[IndexV(i, j)] = SampleV(bx, by);
-                }
-            });
-            float keep = MathF.Max(0f, 1f - Dissipation * dt);
-            Threads.For(0, Height, j =>
-            {
-                for (int i = 0; i < Width; i++)
-                {
-                    int c = Index(i, j);
-                    if (Solid[c]) { smoke2[c] = 0; temperature2[c] = 0; continue; }
-                    var (bx, by) = Backtrace(i + 0.5f, j + 0.5f, steps);
-                    smoke2[c] = SampleScalar(Smoke, bx, by) * keep;
-                    temperature2[c] = SampleScalar(Temperature, bx, by) * keep;
-                }
-            });
+                    Work = Work.AdvectU, U = u, V = v, Smoke = smoke, Temperature = temperature, U2 = nu, V2 = nv,
+                    Smoke2 = ns, Temperature2 = nt, Solid = (byte*)solid, Width = Width, Height = Height,
+                    Steps = dt / CellSize, // velocity in cells per second times dt
+                    Keep = MathF.Max(0f, 1f - Dissipation * dt),
+                };
+                Rows(job, Height);
+                job.Work = Work.AdvectV;
+                Rows(job, Height + 1);
+                job.Work = Work.AdvectScalars;
+                Rows(job, Height);
+            }
             (U, u2) = (u2, U);
             (V, v2) = (v2, V);
             (Smoke, smoke2) = (smoke2, Smoke);
             (Temperature, temperature2) = (temperature2, Temperature);
-        }
-
-        /// <summary> Where the fluid now at (x, y) came from, one step ago (second-order Runge-Kutta trace) </summary>
-        (float x, float y) Backtrace(float x, float y, float steps)
-        {
-            float ux = SampleU(x, y), vy = SampleV(x, y);
-            float mx = x - 0.5f * steps * ux, my = y - 0.5f * steps * vy;
-            return (x - steps * SampleU(mx, my), y - steps * SampleV(mx, my));
         }
 
         public void ApplyBoundaries()

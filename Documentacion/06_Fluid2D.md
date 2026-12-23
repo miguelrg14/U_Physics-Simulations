@@ -52,11 +52,14 @@ dos veces). Cada subpaso:
 
 Búsqueda: 3×3 celdas. Test: encuentra exactamente los mismos vecinos que la fuerza bruta.
 
-## Paralelo
+## Burst y paralelo
 
-Densidad y fuerzas con `Parallel.For`: cada partícula escribe solo sus propias casillas, así que no hay
-carreras y el resultado es **idéntico bit a bit** al serie (test). La integración y la rejilla son serie.
-Coste: ~2.500 partículas, 3 subpasos, ~7 ms por frame en el player (Mono).
+Densidad y fuerzas son jobs de Burst. Cada partícula escribe solo sus propias casillas, así que no hay
+carreras y el resultado en paralelo es **idéntico bit a bit** al serie (test). La integración y la rejilla son serie.
+En la web hay un solo hilo y los jobs corren en él.
+
+En un hilo, medido en el editor: 51 ms por paso antes, 5,7 ms ahora (2.484 partículas, 3 subpasos).
+Un test compara con los números que daban los bucles en C#.
 
 ## Ajuste
 

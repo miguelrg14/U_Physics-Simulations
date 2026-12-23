@@ -159,5 +159,41 @@ namespace PhysicsSim.Fluid2D.Tests
                 Assert.AreEqual(a.Y(i), b.Y(i));
             }
         }
+
+        /// <summary>
+        ///     Numbers taken from the plain C# loops before they became Burst jobs, on one thread. After one step they
+        ///     agree almost to the last bit; after thirty, rounding has grown, so the whole fluid is compared
+        /// </summary>
+        [TestCase(FluidScenario.DamBreak, 2484, -5.00999737, 3.50814954, 61.244913, 1693.6013, -4.8245682, 2.6958261, 65.364169, 14762.544, -6.895, 0.305799, -1.369063)]
+        [TestCase(FluidScenario.Obstacle, 2204, -5.52992602, 3.76816969, 61.183144, 1629.9371, -5.2750277, 2.8886446, 63.461666, 17340.313, -4.814997, 0.3058, -1.368895)]
+        public void TheBurstJobsGiveWhatThePlainLoopsGave(FluidScenario scenario, int count, double x1, double y1, double d1, double e1,
+            double x30, double y30, double d30, double e30, double px, double py, double pvy)
+        {
+            var fluid = new SphFluid { Parallel = false };
+            FluidScenarios.Load(fluid, scenario, 0.13f);
+            if (scenario == FluidScenario.Obstacle) { fluid.InteractionStrength = 40; fluid.InteractionX = -2; fluid.InteractionY = 2; }
+            Assert.AreEqual(count, fluid.Count);
+            (double x, double y, double d) Means()
+            {
+                double x = 0, y = 0, d = 0;
+                for (int i = 0; i < fluid.Count; i++) { x += fluid.X(i); y += fluid.Y(i); d += fluid.Density(i); }
+                return (x / fluid.Count, y / fluid.Count, d / fluid.Count);
+            }
+            fluid.Step(Dt);
+            var one = Means();
+            Assert.AreEqual(x1, one.x, 1e-5);
+            Assert.AreEqual(y1, one.y, 1e-5);
+            Assert.AreEqual(d1, one.d, 1e-3);
+            Assert.AreEqual(e1, fluid.KineticEnergy(), e1 * 1e-3);
+            Assert.AreEqual(px, fluid.X(100), 1e-4);
+            Assert.AreEqual(py, fluid.Y(100), 1e-4);
+            Assert.AreEqual(pvy, fluid.VelocityY(100), 1e-3);
+            for (int i = 1; i < 30; i++) fluid.Step(Dt);
+            var thirty = Means();
+            Assert.AreEqual(x30, thirty.x, 5e-3);
+            Assert.AreEqual(y30, thirty.y, 5e-3);
+            Assert.AreEqual(d30, thirty.d, d30 * 5e-3);
+            Assert.AreEqual(e30, fluid.KineticEnergy(), e30 * 0.02);
+        }
     }
 }

@@ -4,7 +4,10 @@
     "references": [
         "PhysicsSim.Shared",
         "PhysicsSim.Fluid3D",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

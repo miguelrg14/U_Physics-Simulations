@@ -24,7 +24,7 @@ namespace PhysicsSim.Shared
             {
                 if (LabInput.RightHeld)
                 {
-                    Vector2 delta = LabInput.MouseDelta;
+                    Vector2 delta = LabInput.Look;
                     Yaw += delta.x * OrbitSpeed;
                     Pitch = Mathf.Clamp(Pitch - delta.y * OrbitSpeed, -89f, 89f);
                 }

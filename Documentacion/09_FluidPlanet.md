@@ -4,7 +4,7 @@ Escena `FL_FluidPlanet` · código en `Project/Assets/09_FluidPlanet` (usa el mo
 
 ## Idea
 
-El fluido GPU de la demo 07 alrededor de un planeta. Solo cambian dos cosas del modelo:
+El fluido de la demo 07 alrededor de un planeta. Solo cambian dos cosas del modelo:
 
 1. **Gravedad radial**: `g(p) = g₀ · min(1, (R / r)²) · (−p̂)`. Ley del inverso del cuadrado fuera del planeta
    y constante dentro, para que no diverja en el centro.
@@ -48,6 +48,9 @@ triángulos van en sentido horario vistos desde fuera (cara frontal en Unity).
 El grid denso cubre un cubo de 10 m (125.000 celdas); la mayoría están vacías, pero contarlas y escanearlas en
 GPU cuesta poco. ~11.000 partículas: 2,6 ms por frame.
 
+Sin compute shaders (web) corre el motor en CPU de la demo 07, con el planeta a 0,68 veces el tamaño y entre
+5.000 y 8.000 partículas según el escenario.
+
 ## Tests
 
 - Sin relieve, la SDF es la distancia a la esfera y su normal es radial.
@@ -56,6 +59,8 @@ GPU cuesta poco. ~11.000 partículas: 2,6 ms por frame.
 - La capa inicial empieza sobre el suelo.
 - En CPU, un océano cae (el radio medio baja), se calma y **nunca** entra en el suelo.
 - Con GPU: el radio medio del océano coincide con la CPU tras 20 pasos.
+- El motor en CPU coincide con la referencia sobre el planeta, sus océanos no entran en el suelo y la escena
+  funciona con él.
 
 ## Pendiente
 

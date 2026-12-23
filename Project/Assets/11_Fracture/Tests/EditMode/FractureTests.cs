@@ -212,5 +212,20 @@ namespace PhysicsSim.Fracture.Tests
             for (int i = 0; i < s.Bonds.Length; i++)
                 if (!s.Bonds[i].Broken) Assert.AreEqual(s.Piece[s.Bonds[i].A], s.Piece[s.Bonds[i].B]);
         }
+        /// <summary> Numbers taken from the plain C# step before it became a Burst job: the slab hit by the ball </summary>
+        [Test]
+        public void TheBurstStepGivesWhatThePlainLoopGave()
+        {
+            var s = Scenarios.Make(Scenario.Slab, 600, 1, 0.4, 1e6, 0.8, 1);
+            float time = (-1.6f + 4.8f) / 28f, rise = 0.5f * (float)-s.GravityY * time;
+            s.Balls.Add(Scenarios.Ball(-4.8f, 2.3f, 28, rise, 0.32f));
+            while (s.Time < 0.13) s.Step();
+            Assert.AreEqual(370, s.BrokenCount);
+            Assert.AreEqual(57, s.Pieces);
+            Assert.AreEqual(33.695565037902774, s.CrackLength, 1e-9);
+            Assert.AreEqual(14.801203100471126, s.X.Sum(), 1e-6);
+            Assert.AreEqual(1071.1089081325017, s.Y.Sum(), 1e-6);
+            Assert.AreEqual(-1.4706548940936568, s.Balls[0].X, 1e-9);
+        }
     }
 }
