@@ -36,8 +36,8 @@ namespace PhysicsSim.Shared
             }
         }
 
-        /// <summary> Wheel movement in notches (positive = away from the user) </summary>
-        public static float Scroll => Mouse.current != null ? Mouse.current.scroll.ReadValue().y / 120f : 0f;
+        /// <summary> Wheel movement in notches, as the Input System gives it on every platform (positive = away from the user) </summary>
+        public static float Scroll => Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
 
         public static bool LeftDown => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
         public static bool LeftHeld => Mouse.current != null && Mouse.current.leftButton.isPressed;
