@@ -34,6 +34,7 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 | 13 | Vehículo | Pacejka 2012; Bernard y Clover 1995 | Fórmula mágica con longitud de relajación, ABS, subviraje y trompo que salen solos, trazada óptima y piloto |
 | 14 | Muñeco articulado | Pratt 2006; Yin 2007; Coros 2010 | Articulaciones con topes y músculos, equilibrio con el punto de captura, pasos, andar y caer cubriéndose |
 | 15 | Barcos | Bouguer 1746; Gerstner 1802; ITTC 1957; Kerner 2015 | Presión integrada sobre el casco mojado, estabilidad, vela y quilla como alas, inundación por la ley del orificio |
+| 16 | Arena, nieve y gelatina | Sulsky 1994; Stomakhin 2013; Jiang 2015; Klár 2016; Hu 2018 | Cinco leyes en una rejilla, comprobadas contra teoría; los campos dibujados como cuerpos; caja de arena con el ratón |
 
 ## Apuntes
 
@@ -52,3 +53,4 @@ Apuntes de estudio de cada demo: qué técnica es, de dónde sale, qué he hecho
 - [13 · Vehículo](13_Vehicle.md)
 - [14 · Muñeco articulado](14_Ragdoll.md)
 - [15 · Barcos](15_Afloat.md)
+- [16 · Arena, nieve y gelatina](16_SandSnowJelly.md)

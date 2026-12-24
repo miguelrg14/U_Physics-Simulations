@@ -1,0 +1,20 @@
+{
+    "name": "PhysicsSim.Mpm",
+    "rootNamespace": "PhysicsSim.Mpm",
+    "references": [
+        "PhysicsSim.Shared",
+        "Unity.InputSystem",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

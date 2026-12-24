@@ -53,5 +53,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/15_Afloat/Scenes/AF_Afloat.unity
     guid: 5ac12157d5910df4bab424f45956e544
+  - enabled: 1
+    path: Assets/16_SandSnowJelly/Scenes/MP_Matter.unity
+    guid: f2b277aeaf74cf145be8af8746c92efd
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

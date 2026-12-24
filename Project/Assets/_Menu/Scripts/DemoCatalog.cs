@@ -227,6 +227,16 @@ namespace PhysicsSim.Menu
                 "Show the forces and watch the arrows follow the waves. Heel a boat and see the centre of buoyancy run to the low side; stack crates on the barge until nothing brings it back. " +
                 "Open two holes with and without bulkheads. The dinghy cannot point where the wind comes from, so it gets there in zigzags.",
                 "Gerstner (1802); ITTC-1957 friction line; Kerner, \"Water interaction model for boats in video games\" (2015); Bouguer's metacentre (1746)"),
+            new DemoInfo("16", "Sand, Snow and Jelly", "Material Point Method · MLS-MPM · APIC", Deformables,
+                "Thousands of particles that carry their own deformation, and one grid that solves the forces between them. Jelly, snow, sand, water and clay share it, and only the law of each material differs.",
+                "MP_Matter",
+                new[] { "1-5: hourglass, snow, jelly, beach, sandbox  ·  R: restart",
+                        "Left drag: use the tool  ·  Right: its opposite  ·  Wheel: size",
+                        "T: ball, shovel, pull, paint, dig, wall  ·  Q: material",
+                        "V: view  ·  F: turn the hourglass  ·  Enter: snowball  ·  Space: pause" },
+                "Snow keeps every dent, jelly takes the blow and comes back, sand settles at its own slope: raise the friction angle and pour again. " +
+                "In Sandbox, paint any material, build walls and dig. The Stress view shows the load running through the grains.",
+                "Stomakhin et al., \"A material point method for snow simulation\" (2013); Klar et al. (2016); Jiang et al., \"APIC\" (2015); Hu et al., \"MLS-MPM\" (2018)"),
         };
 
         /// <summary> Demo registered for <paramref name="scene"/>, if any </summary>
