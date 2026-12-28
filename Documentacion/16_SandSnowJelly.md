@@ -16,7 +16,11 @@ material a otro es su ley (`Laws.cs`).
 El paso 3 solo escribe en la propia partícula, así que en el escritorio va en paralelo y da **los mismos bits** que en serie. El
 paso 1 es serie. En la web todo corre en un hilo.
 
-El paso de tiempo sale de la rigidez y de la velocidad: `dt = 0,4 · dx / (c + v)`, con `c` la onda más rápida presente.
+El paso de tiempo sale de la rigidez y de la velocidad: `dt = 0,5 · dx / max(c + v)`, con la onda `c` y la velocidad `v` de
+**cada** partícula: una rápida y blanda no acorta el paso de una rígida en reposo. Cada nodo de la rejilla son cuatro floats,
+un registro SIMD.
+
+Si el presupuesto de física del fotograma no basta, el tiempo de la escena se frena poco a poco, no a saltos.
 
 ## Las leyes
 
@@ -28,17 +32,19 @@ El paso de tiempo sale de la rigidez y de la velocidad: `dt = 0,4 · dx / (c + v
 | Agua | débilmente compresible, `p = K(1 − J)`, algo de viscosidad | solo `J` |
 | Arcilla | von Mises sobre la deformación logarítmica: guarda la forma en que la aprietan | `F` |
 
-La descomposición en valores singulares 2 × 2 tiene forma cerrada: la rotación polar y después un giro de Jacobi.
+Las leyes son iguales en todas direcciones, así que les bastan los estiramientos principales y su dirección, que salen en
+forma cerrada de `F Fᵀ`. La descomposición en valores singulares completa (rotación polar y un giro de Jacobi) queda para las
+partículas aplastadas o dadas la vuelta.
 
 ## Medido en los tests
 
 | Comprobación | Medido | Teoría o referencia |
 |---|---|---|
 | Masa en la rejilla y momento lineal y angular, 0,3 s libres | error del orden de 10⁻⁶ | se conservan |
-| Giro que queda a los 1,5 s en un disco de gelatina | APIC 99,6 % · PIC 0,1 % | 100 % |
-| Columna elástica sin movimiento lateral, cuánto baja su centro | 0,01133 | `ρgH² / 3(λ + 2μ)` = 0,01114 |
+| Giro que queda a los 1,5 s en un disco de gelatina | APIC 99,6 % · PIC 0,4 % | 100 % |
+| Columna elástica sin movimiento lateral, cuánto baja su centro | 0,01134 | `ρgH² / 3(λ + 2μ)` = 0,01114 |
 | La misma columna, periodo de oscilación | 0,2330 s | `4H / c` = 0,2313 s |
-| Pendiente de un montón de arena vertida, ángulos 22°, 33° y 44° | 13°, 24° y 34° | crece con el ángulo |
+| Pendiente de un montón de arena vertida, ángulos 22°, 33° y 44° | 12°, 25° y 36° | crece con el ángulo |
 | Agua en reposo: presión cerca del fondo | 18,2 | `ρgh` = 17,6 |
 | Un paso de Burst contra C# en doble precisión | posición 2·10⁻⁷, velocidad 10⁻⁶ | iguales |
 

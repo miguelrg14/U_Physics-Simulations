@@ -27,7 +27,7 @@ namespace PhysicsSim.Mpm
         public float LastDt { get; private set; }
 
         public float2 Gravity = new float2(0f, -10f);
-        public float Courant = 0.4f, LongestStep = 1f / 240f;
+        public float Courant = 0.5f, LongestStep = 1f / 240f;
         public float BoxFriction = 0.6f, WallFriction = 0.35f;
         /// <summary> Fraction of the grid velocity lost per second. Zero in the demo; tests use it to settle </summary>
         public float Damping;
@@ -37,7 +37,7 @@ namespace PhysicsSim.Mpm
         public float PullRadius = 1f, Pull;
 
         NativeArray<Particle> particles, spare;
-        NativeArray<float3> grid;
+        NativeArray<float4> grid;
         NativeArray<float> walls, fastest;
         NativeArray<Law> laws;
         NativeArray<Capsule> solids;
@@ -57,7 +57,7 @@ namespace PhysicsSim.Mpm
             Capacity = capacity;
             particles = new NativeArray<Particle>(capacity, Allocator.Persistent);
             spare = new NativeArray<Particle>(capacity, Allocator.Persistent);
-            grid = new NativeArray<float3>(Layout.Width * Layout.Height, Allocator.Persistent);
+            grid = new NativeArray<float4>(Layout.Width * Layout.Height, Allocator.Persistent);
             walls = new NativeArray<float>(Layout.Width * Layout.Height, Allocator.Persistent);
             starts = new NativeArray<int>(Layout.Width * Layout.Height, Allocator.Persistent);
             fastest = new NativeArray<float>(2, Allocator.Persistent);
@@ -84,7 +84,7 @@ namespace PhysicsSim.Mpm
         public NativeArray<Particle> Particles => particles;
         public NativeArray<float> Walls => walls;
         /// <summary> Velocity (xy) and mass (z) of a node after the last step </summary>
-        public float3 Node(int i, int j) => grid[j * Layout.Width + i];
+        public float3 Node(int i, int j) => grid[j * Layout.Width + i].xyz;
 
         public Law LawOf(Matter m) => laws[(int)m];
         public void SetLaw(Law law) => laws[(int)law.Kind] = law;
@@ -161,27 +161,30 @@ namespace PhysicsSim.Mpm
 
         // ------------------------------------------------------------------ stepping
 
-        /// <summary> Longest step that stays stable: nothing, wave or particle, crosses more than a part of a cell </summary>
+        /// <summary>
+        ///     Longest step that stays stable: no particle, with its own wave and speed, crosses more than a part of a cell.
+        ///     Each particle counts with its own sum: a fast soft one does not shorten the step of a stiff one at rest
+        /// </summary>
         public float StableDt()
         {
-            float wave = 0f, speed = 0f;
+            float wave = 0f, reach = 0f, solid = 0f;
             for (int i = 0; i < Count; i++)
             {
                 var p = particles[i];
                 var law = laws[(int)p.Matter];
-                wave = math.max(wave, law.WaveSpeed2(p.Matter == Matter.Snow ? MatterMath.Hardness(law, p.Memory) : 1f));
-                speed = math.max(speed, math.lengthsq(p.V));
+                float c = math.sqrt(law.WaveSpeed2(p.Matter == Matter.Snow ? MatterMath.Hardness(law, p.Memory) : 1f));
+                wave = math.max(wave, c);
+                reach = math.max(reach, c + math.length(p.V));
             }
             for (int i = 0; i < SolidCount; i++)
             {
                 var s = solids[i];
-                speed = math.max(speed, math.max(math.lengthsq(s.VelocityAt(s.A)), math.lengthsq(s.VelocityAt(s.B))));
+                solid = math.max(solid, math.max(math.length(s.VelocityAt(s.A)), math.length(s.VelocityAt(s.B))));
             }
-            return StableDt(wave, speed);
+            return StableDt(math.max(reach, wave + solid));
         }
 
-        float StableDt(float wave2, float speed2) =>
-            math.min(LongestStep, Courant * Layout.Dx / math.max(1e-6f, math.sqrt(wave2) + math.sqrt(speed2)));
+        float StableDt(float reach) => math.min(LongestStep, Courant * Layout.Dx / math.max(1e-6f, reach));
 
         public void Sort()
         {
@@ -213,8 +216,8 @@ namespace PhysicsSim.Mpm
         /// <summary> One step of the longest stable length, never beyond the time left </summary>
         public float StepStable(float left)
         {
-            // The fastest wave and particle of the previous step, except at the start
-            float dt = Time <= 0f ? StableDt() : StableDt(fastest[1], fastest[0]);
+            // The particles of the previous step, except at the start
+            float dt = Time <= 0f ? StableDt() : StableDt(fastest[0]);
             dt = math.min(dt, left);
             Step(dt);
             return dt;

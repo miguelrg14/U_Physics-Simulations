@@ -93,11 +93,46 @@ namespace PhysicsSim.Mpm
             u = math.mul(r, v);
         }
 
-        /// <summary> U diag(a) Uᵀ as (xx, xy, yy) </summary>
-        static float3 Spectral(in float2x2 u, float2 a) => new float3(
-            u.c0.x * u.c0.x * a.x + u.c1.x * u.c1.x * a.y,
-            u.c0.x * u.c0.y * a.x + u.c1.x * u.c1.y * a.y,
-            u.c0.y * u.c0.y * a.x + u.c1.y * u.c1.y * a.y);
+        /// <summary> Principal stretches σ of F and the direction of the first one, as (cos 2θ, sin 2θ) </summary>
+        struct Stretches
+        {
+            public float2 Sigma, Axis;
+            /// <summary> Flattened or inside out: only the full decomposition is safe </summary>
+            public bool Folded;
+        }
+
+        /// <summary> From F Fᵀ, without building U and V: the laws are the same in every direction and do not need them </summary>
+        static Stretches Principal(in float2x2 f)
+        {
+            float xx = f.c0.x * f.c0.x + f.c1.x * f.c1.x, yy = f.c0.y * f.c0.y + f.c1.y * f.c1.y;
+            float xy = f.c0.x * f.c0.y + f.c1.x * f.c1.y, half = 0.5f * (xx - yy);
+            float r = math.sqrt(half * half + xy * xy), first = math.sqrt(0.5f * (xx + yy) + r);
+            float second = math.determinant(f) / math.max(first, 1e-12f);
+            if (second >= 0.05f)
+                return new Stretches { Sigma = new float2(first, second), Axis = r > 1e-12f ? new float2(half, xy) / r : new float2(1f, 0f) };
+            Svd(f, out var u, out var s, out _);
+            return new Stretches { Sigma = s, Axis = new float2(u.c0.x * u.c0.x - u.c0.y * u.c0.y, 2f * u.c0.x * u.c0.y), Folded = true };
+        }
+
+        /// <summary> The symmetric tensor with values a along the principal directions, as (xx, xy, yy) </summary>
+        static float3 Spectral(float2 axis, float2 a)
+        {
+            float mean = 0.5f * (a.x + a.y), half = 0.5f * (a.x - a.y);
+            return new float3(mean + half * axis.x, half * axis.y, mean - half * axis.x);
+        }
+
+        /// <summary> Changes the principal stretches of F and leaves its directions </summary>
+        static void Reshape(ref float2x2 f, in Stretches from, float2 to)
+        {
+            if (from.Folded)
+            {
+                Svd(f, out var u, out _, out var v);
+                f = Compose(u, to, v);
+                return;
+            }
+            var t = Spectral(from.Axis, to / from.Sigma);
+            f = math.mul(new float2x2(t.x, t.y, t.y, t.z), f);
+        }
 
         static float2x2 Compose(in float2x2 u, float2 s, in float2x2 v) => math.mul(new float2x2(u.c0 * s.x, u.c1 * s.y), math.transpose(v));
 
@@ -138,24 +173,24 @@ namespace PhysicsSim.Mpm
                 case Matter.Snow:
                 {
                     // Stomakhin et al. 2013: elastic part clamped, the rest is kept as plastic volume
-                    Svd(f, out var u, out var s, out var v);
-                    var kept = math.clamp(s, 1f - law.Squash, 1f + law.Stretch);
-                    if (math.any(kept != s))
+                    var st = Principal(f);
+                    var kept = math.clamp(st.Sigma, 1f - law.Squash, 1f + law.Stretch);
+                    if (math.any(kept != st.Sigma))
                     {
-                        float trial = s.x * s.y;
+                        float trial = st.Sigma.x * st.Sigma.y;
                         memory = math.clamp(memory * trial / (kept.x * kept.y), 0.6f, 4f);
-                        f = Compose(u, kept, v);
+                        Reshape(ref f, st, kept);
                     }
-                    float h = Hardness(law, memory);
-                    return Corotated(f, law.Mu * h, law.Lambda * h);
+                    float h = Hardness(law, memory), volume = kept.x * kept.y;
+                    // Fixed corotated on the principal stretches: 2μσ(σ − 1) + λJ(J − 1)
+                    return Spectral(st.Axis, h * (2f * law.Mu * kept * (kept - 1f) + law.Lambda * volume * (volume - 1f)));
                 }
 
                 case Matter.Sand:
                 {
                     // Drucker-Prager on the log strain (Klár et al. 2016), volume kept after Tampubolon et al. 2017
-                    Svd(f, out var u, out var s, out var v);
-                    s = math.max(s, 0.05f);
-                    var strain = math.log(s);
+                    var st = Principal(f);
+                    var strain = math.log(math.max(st.Sigma, 0.05f));
                     float before = strain.x + strain.y;
                     var e = strain + 0.5f * memory;
                     float trace = e.x + e.y;
@@ -168,27 +203,26 @@ namespace PhysicsSim.Mpm
                     if (open || excess > 0f)
                     {
                         memory = math.clamp(memory + before - strain.x - strain.y, -0.5f, 0.5f);
-                        f = Compose(u, math.exp(strain), v);
+                        Reshape(ref f, st, math.exp(strain));
                     }
                     float tr = strain.x + strain.y;
-                    return Spectral(u, 2f * law.Mu * strain + law.Lambda * tr);
+                    return Spectral(st.Axis, 2f * law.Mu * strain + law.Lambda * tr);
                 }
 
                 default:
                 {
                     // Clay: von Mises on the log strain, so it keeps the shape it is pressed into
-                    Svd(f, out var u, out var s, out var v);
-                    s = math.max(s, 0.05f);
-                    var strain = math.log(s);
+                    var st = Principal(f);
+                    var strain = math.log(math.max(st.Sigma, 0.05f));
                     float trace = strain.x + strain.y;
                     var shear = strain - 0.5f * trace;
                     float stress = 2f * law.Mu * math.length(shear);
                     if (stress > law.Yield)
                     {
                         strain = 0.5f * trace + shear * (law.Yield / stress);
-                        f = Compose(u, math.exp(strain), v);
+                        Reshape(ref f, st, math.exp(strain));
                     }
-                    return Spectral(u, 2f * law.Mu * strain + law.Lambda * trace);
+                    return Spectral(st.Axis, 2f * law.Mu * strain + law.Lambda * trace);
                 }
             }
         }

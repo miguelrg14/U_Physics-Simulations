@@ -75,13 +75,14 @@ namespace PhysicsSim.Mpm
     }
 
     /// <summary> Particles to grid: mass, momentum and the push of the stress (MLS-MPM, Hu et al. 2018) </summary>
-    [BurstCompile(CompileSynchronously = true)]
+    [BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
     struct ScatterJob : IJob
     {
         [ReadOnly] public NativeArray<Particle> Particles;
         [ReadOnly] public NativeArray<Law> Laws;
-        public NativeArray<float3> Grid;
-        /// <summary> Fastest speed and fastest wave, squared </summary>
+        /// <summary> Momentum (xy) and mass (z) of each node. Four wide, so that a node is one SIMD register </summary>
+        public NativeArray<float4> Grid;
+        /// <summary> Largest wave plus speed of a single particle, and largest wave </summary>
         public NativeArray<float> Fastest;
         public Layout Layout;
         public int Count;
@@ -91,41 +92,45 @@ namespace PhysicsSim.Mpm
         public unsafe void Execute()
         {
             for (int i = 0; i < Grid.Length; i++) Grid[i] = 0f;
-            float speed = 0f, wave = 0f, dx = Layout.Dx, k = 4f * Layout.InvDx * Layout.InvDx;
+            float reach = 0f, wave = 0f, dx = Layout.Dx, k = 4f * Layout.InvDx * Layout.InvDx;
             float2* wx = stackalloc float2[3];
             for (int i = 0; i < Count; i++)
             {
                 var p = Particles[i];
                 var law = Laws[(int)p.Matter];
-                speed = math.max(speed, math.lengthsq(p.V));
-                wave = math.max(wave, law.WaveSpeed2(p.Matter == Matter.Snow ? MatterMath.Hardness(law, p.Memory) : 1f));
+                float c = math.sqrt(law.WaveSpeed2(p.Matter == Matter.Snow ? MatterMath.Hardness(law, p.Memory) : 1f));
+                wave = math.max(wave, c);
+                reach = math.max(reach, c + math.length(p.V));
 
                 Layout.Stencil(p.X, out var node, out var fx, out wx[0], out wx[1], out wx[2]);
                 float s = -Dt * p.Volume * k;
                 float m = p.Mass;
                 var affine = new float2x2(s * p.Stress.x, s * p.Stress.y, s * p.Stress.y, s * p.Stress.z);
                 if (Apic) affine += m * p.C;
-                var momentum = m * p.V;
-                for (int b = 0; b < 3; b++)
-                for (int a = 0; a < 3; a++)
+                // What a node receives grows by one column per node: momentum + affine (node - x)
+                float2 col0 = affine.c0 * dx, col1 = affine.c1 * dx;
+                var first = new float4(m * p.V - col0 * fx.x - col1 * fx.y, m, 0f);
+                float4 right = new float4(col0, 0f, 0f), up = new float4(col1, 0f, 0f);
+                int at = node.y * Layout.Width + node.x;
+                for (int b = 0; b < 3; b++, at += Layout.Width, first += up)
                 {
-                    var d = (new float2(a, b) - fx) * dx;
-                    float w = wx[a].x * wx[b].y;
-                    int at = (node.y + b) * Layout.Width + node.x + a;
-                    var push = momentum + affine.c0 * d.x + affine.c1 * d.y;
-                    Grid[at] += new float3(w * push, w * m);
+                    float wy = wx[b].y;
+                    var middle = first + right;
+                    Grid[at] += wx[0].x * wy * first;
+                    Grid[at + 1] += wx[1].x * wy * middle;
+                    Grid[at + 2] += wx[2].x * wy * (middle + right);
                 }
             }
-            Fastest[0] = speed;
+            Fastest[0] = reach;
             Fastest[1] = wave;
         }
     }
 
     /// <summary> Grid: momentum to velocity, gravity, walls, moving solids and the pull of the mouse </summary>
-    [BurstCompile(CompileSynchronously = true)]
+    [BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
     struct GridJob : IJob
     {
-        public NativeArray<float3> Grid;
+        public NativeArray<float4> Grid;
         [ReadOnly] public NativeArray<float> Walls;
         [ReadOnly] public NativeArray<Capsule> Solids;
         public int SolidCount;
@@ -178,7 +183,7 @@ namespace PhysicsSim.Mpm
                 if (x.x >= Layout.Size.x) v = Slide(v, new float2(-1f, 0f), BoxFriction * 0.3f);
                 if (x.y <= 0f) v = Slide(v, new float2(0f, 1f), BoxFriction);
                 if (x.y >= Layout.Size.y) v = Slide(v, new float2(0f, -1f), 0f);
-                Grid[at] = new float3(v, cell.z);
+                Grid[at] = new float4(v, cell.z, 0f);
             }
         }
 
@@ -194,11 +199,11 @@ namespace PhysicsSim.Mpm
     }
 
     /// <summary> Grid to particles, then the law of each material. Each particle writes only itself </summary>
-    [BurstCompile(CompileSynchronously = true)]
+    [BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
     struct GatherJob : IJobFor
     {
         public NativeArray<Particle> Particles;
-        [ReadOnly] public NativeArray<float3> Grid;
+        [ReadOnly] public NativeArray<float4> Grid;
         [ReadOnly] public NativeArray<Law> Laws;
         [ReadOnly] public NativeArray<float> Walls;
         [ReadOnly] public NativeArray<Capsule> Solids;
@@ -211,20 +216,20 @@ namespace PhysicsSim.Mpm
             var p = Particles[i];
             float2* wx = stackalloc float2[3];
             Layout.Stencil(p.X, out var node, out var fx, out wx[0], out wx[1], out wx[2]);
-            float2 v = 0f, bx = 0f, by = 0f;
+            float4 sum = 0f, alongX = 0f, alongY = 0f;
             float dx = Layout.Dx;
-            for (int b = 0; b < 3; b++)
-            for (int a = 0; a < 3; a++)
+            int at = node.y * Layout.Width + node.x;
+            for (int b = 0; b < 3; b++, at += Layout.Width)
             {
-                var d = (new float2(a, b) - fx) * dx;
-                float w = wx[a].x * wx[b].y;
-                var g = w * Grid[(node.y + b) * Layout.Width + node.x + a].xy;
-                v += g;
-                bx += g * d.x;
-                by += g * d.y;
+                float4 middle = wx[1].x * Grid[at + 1], last = wx[2].x * Grid[at + 2];
+                var row = wx[0].x * Grid[at] + middle + last;
+                sum += wx[b].y * row;
+                alongX += wx[b].y * (middle + 2f * last);
+                alongY += wx[b].y * b * row;
             }
+            var v = sum.xy;
             float k = 4f * Layout.InvDx * Layout.InvDx;
-            var c = new float2x2(bx * k, by * k);
+            var c = new float2x2((alongX.xy - fx.x * v) * (dx * k), (alongY.xy - fx.y * v) * (dx * k));
 
             float speed = math.length(v);
             if (speed > Fastest) v *= Fastest / speed;
@@ -262,7 +267,7 @@ namespace PhysicsSim.Mpm
     }
 
     /// <summary> Particles in the order of their cells, so that neighbours in space are neighbours in memory </summary>
-    [BurstCompile(CompileSynchronously = true)]
+    [BurstCompile(CompileSynchronously = true, FloatMode = FloatMode.Fast)]
     struct SortJob : IJob
     {
         [ReadOnly] public NativeArray<Particle> From;

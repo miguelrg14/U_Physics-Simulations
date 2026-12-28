@@ -66,6 +66,7 @@ namespace PhysicsSim.Shared
             {
                 axisScale = scale;
                 axisStyle = LabSkin.Label(12, scale, FontStyle.Normal, LabSkin.MutedText);
+                axisStyle.clipping = TextClipping.Overflow; axisStyle.padding = new RectOffset();
                 axisStyle.wordWrap = false;
             }
 

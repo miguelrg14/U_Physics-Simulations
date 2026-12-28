@@ -49,6 +49,8 @@ namespace PhysicsSim.Mpm
         readonly Stopwatch watch = new Stopwatch();
         /// <summary> Most time per frame spent stepping. Past it, the scene runs slower than the clock </summary>
         float budgetMs = 9f;
+        /// <summary> Share of the clock asked of the scene: below one only while the budget cannot pay for all of it </summary>
+        float pace = 1f;
 
         Camera cam;
         Camera2D camera2D;
@@ -256,7 +258,8 @@ namespace PhysicsSim.Mpm
         void Update()
         {
             Keys();
-            float frame = math.min(Time.deltaTime, 1f / 60f);
+            // A frame down to 30 fps is caught up in full
+            float frame = math.min(Time.deltaTime, 1f / 30f);
             Act(frame);
             var from = previousMouse;
             previousMouse = mouse;
@@ -264,16 +267,24 @@ namespace PhysicsSim.Mpm
 
             watch.Restart();
             sim.Sort();
-            float done = 0f;
+            // Behind: ask for a little less every frame, so that time slows evenly and not where the budget runs out
+            float target = frame * pace, done = 0f;
+            // Frames made long by something else (drawing, say) leave the processor room for more steps
+            double budget = math.clamp(500f * Time.deltaTime, budgetMs, 1.6f * budgetMs);
             steps = 0;
-            while (done < frame - 1e-6f && watch.Elapsed.TotalMilliseconds < budgetMs && steps < 60)
+            while (done < target - 1e-6f && watch.Elapsed.TotalMilliseconds < 1.25 * budget && steps < 60)
             {
-                Solids(math.lerp(from, mouse, done / frame), drag);
-                dt = sim.StepStable(frame - done);
+                Solids(math.lerp(from, mouse, done / target), drag);
+                dt = sim.StepStable(target - done);
                 done += dt;
                 steps++;
             }
             double ms = watch.Elapsed.TotalMilliseconds;
+            if (frame > 0f)
+            {
+                float affordable = (float)(done / frame * budget / math.max(ms, 0.01));
+                pace = math.clamp(pace + (affordable - pace) * 0.1f, 0.05f, 1f);
+            }
             simMs = simMs <= 0 ? ms : simMs + (ms - simMs) * 0.05;
             // Time the scene moved over time that passed
             if (Time.deltaTime > 0f) speed += (math.min(1.0, done / Time.deltaTime) - speed) * 0.05;

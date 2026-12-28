@@ -359,6 +359,32 @@ namespace PhysicsSim.Mpm.Tests
             }
         }
 
+        /// <summary> The ends of the sliders: the step must shrink enough for the stiffest matter under the most weight </summary>
+        [TestCase(2.5f, 20f, 15f)]
+        [TestCase(0.3f, 20f, 0f)]
+        public void EverySceneStaysSoundAtTheEndsOfTheSliders(float stiffness, float gravity, float hardening)
+        {
+            foreach (Scenario s in Enum.GetValues(typeof(Scenario)))
+            {
+                using var sim = new Mpm();
+                Scenarios.Load(sim, s);
+                sim.SetLaw(Law.Jelly(stiffness)); sim.SetLaw(Law.Snow(stiffness, hardening)); sim.SetLaw(Law.Sand(stiffness));
+                sim.SetLaw(Law.Water(stiffness)); sim.SetLaw(Law.Clay(stiffness));
+                sim.Gravity = new float2(0f, -gravity);
+                float before = sim.Energy();
+                for (int frame = 0; frame < 480; frame++)
+                {
+                    Scenarios.Animate(sim, s, sim.Time);
+                    sim.Run(1f / 60f);
+                    if (frame % 60 == 59) Sound(sim, s + " x" + stiffness);
+                }
+                float fastest = 0f;
+                for (int i = 0; i < sim.Count; i++) fastest = math.max(fastest, math.length(sim[i].V));
+                Debug.Log($"MPM ends, {s} x{stiffness}: fastest {fastest:0.0}, energy {before:0} to {sim.Energy():0}");
+                Assert.Less(fastest, 30f, s.ToString());
+            }
+        }
+
         static Particle[] Copy(Mpm sim)
         {
             var all = new Particle[sim.Count];
