@@ -4,6 +4,7 @@
     "references": [
         "PhysicsSim.FluidPlanet",
         "PhysicsSim.Fluid3D",
+        "PhysicsSim.Shared",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.Burst",

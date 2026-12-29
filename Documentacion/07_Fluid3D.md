@@ -38,15 +38,32 @@ veces). La rejilla cubre la caja más grande permitida, de modo que mover las pa
 
 ## Render
 
-`Graphics.RenderPrimitives` con 6 vértices × N instancias, sin malla. El vertex shader lee la posición del
-mismo buffer que la simulación y monta un quad orientado a cámara. El fragment shader:
-
-- descarta fuera del círculo;
-- reconstruye la normal de la esfera `(u, v, √(1 − u² − v²))`;
-- **escribe `SV_Depth`** en la superficie de la esfera, así las partículas se intersectan bien;
-- difusa, especular y un poco de rim.
+El agua se dibuja en espacio de pantalla, explicado paso a paso en [Agua con shaders](Agua_con_shaders.md). La
+vista **Particles** conserva las esferas: `DrawProcedural` con 6 vértices × N instancias leyendo el mismo buffer
+que la simulación.
 
 La CPU solo lee estadísticas (densidad media y máxima) con `AsyncGPUReadback` cada 0,2 s, sin bloquear.
+
+## Coste del agua
+
+Intel UHD (CML, D3D11), player de Windows a 1280×720, calidad ligera automática. Media de 4 s.
+
+| Demo | Motor | Vista | ms por frame | fps |
+|---|---|---|---|---|
+| 07 | CPU (el de la web y el inicial en Intel) | Water | 14 | 72 |
+| 07 | CPU | Particles | 15 | 67 |
+| 07 | CPU | Normals | 16 | 64 |
+| 07 | compute (36.000) | Water | 26 | 38 |
+| 07 | compute (36.000) | Particles | 22 | 46 |
+| 09 | CPU | Water | 18 | 56 |
+| 09 | CPU | Particles | 19 | 52 |
+| 09 | compute | Water | 16 | 61 |
+| 09 | compute | Particles | 14 | 71 |
+| 06 | CPU | Water | 11 | 88 |
+| 06 | CPU | Particles | 8 | 130 |
+
+Había otros editores de Unity abiertos mientras se medía: en reposo saldrá igual o mejor. En gráficas Intel la
+demo 07 arranca en el motor de CPU; `-fluidEngine compute` o el panel eligen el de compute.
 
 ## Motor en CPU (sin compute shaders)
 
@@ -56,7 +73,7 @@ los mismos parámetros.
 - Los mismos escenarios en un depósito de 0,57 veces el lado: la presa son ~6.600 partículas (36.000 en GPU).
 - Cada subpaso: counting sort por celda; cada pareja se visita **una sola vez**; las parejas a menos de `h` se
   guardan en una lista, sin saltos en el bucle de búsqueda; las fuerzas salen de esa lista, iguales y opuestas.
-- Las partículas se dibujan con una malla de 4 vértices por partícula que la CPU reescribe cada frame.
+- Las partículas llegan a la GPU como una malla de 4 vértices por partícula que la CPU reescribe cada frame.
 - Un paso fijo por frame como máximo: si va lento, se ve a cámara lenta.
 
 En escritorio el panel deja elegir motor. `-fluidEngine cpu` fuerza este, `-fluidScenario Waves` elige escenario.
@@ -98,6 +115,6 @@ sentidos opuestos según su índice (test).
 
 ## Pendiente
 
-- Render de superficie en espacio de pantalla (profundidad suavizada con filtro bilateral, normales, refracción).
+- Impostores anisótropos, para que las láminas finas no se vean granuladas.
 - Ordenar solo cada N subpasos.
 - Obstáculos móviles.

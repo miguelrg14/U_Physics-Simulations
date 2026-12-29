@@ -109,27 +109,29 @@ namespace PhysicsSim.Menu
                 "Smoothed particle hydrodynamics in 2D on the CPU: a uniform grid for neighbours, double density relaxation and Burst jobs.",
                 "FL_Fluid2D",
                 new[] { "Right panel: scenario, stiffness, near stiffness, viscosity, gravity and substeps",
+                        "V: show each step of the water",
                         "Left drag: pull the fluid  ·  Right drag: push it",
                         "Space: pause  ·  R: restart",
                         "Wheel: zoom  ·  Middle drag: pan  ·  Shift + R: reset the view" },
                 "Each particle measures its density from its neighbours; above the rest density it pushes them away. " +
                 "Lower the pressure stiffness and the water compresses (watch the density chart); lower the near " +
-                "stiffness and particles clump into pairs. Switch the colours to density: the surface is dark because " +
+                "stiffness and particles clump into pairs. In the Particles view (V), switch the colours to density: the surface is dark because " +
                 "half of its neighbourhood is empty. On a desktop, turn the jobs on all cores off to see what the cores buy.",
                 "Müller, Charypar & Gross, \"Particle-Based Fluid Simulation for Interactive Applications\" (2003); " +
                 "Clavet, Beaudoin & Poulin, \"Particle-based Viscoelastic Fluid Simulation\" (2005); " +
                 "Sebastian Lague, \"Coding Adventure: Simulating Fluids\""),
 
             new DemoInfo("07", "Particle Fluid 3D", "SPH in 3D", Fluids,
-                "The SPH model of demo 06 in 3D, in compute shaders: a counting sort by grid cell every substep, and particles drawn as shaded spheres. Without compute shaders, as on the web, Burst jobs run a smaller tank on the CPU.",
+                "The SPH model of demo 06 in 3D, in compute shaders: a counting sort by grid cell every substep, and the particles drawn as water in screen space. Without compute shaders, as on the web, Burst jobs run a smaller tank on the CPU.",
                 "FL_Fluid3D",
                 new[] { "Right panel: scenario, stiffness, viscosity, gravity and substeps",
+                        "V: show each step of the water, from particles to the finished surface",
                         "Left drag: pull the fluid  ·  Shift + left drag: push it",
                         "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
                         "Space: pause  ·  R: restart" },
                 "With compute shaders, tens of thousands of particles that the CPU never touches after the first upload: the sort, the " +
                 "density, the forces and the drawing all read the same GPU buffers. On the web, several thousand on one thread. Try the waves scenario, where the " +
-                "walls move in and out, and colour by density to see where the fluid is compressed. The tests run the " +
+                "walls move in and out, and in the Particles view colour by density to see where the fluid is compressed. The tests run the " +
                 "same model in C# and check both engines against it.",
                 "Müller, Charypar & Gross (2003); Clavet, Beaudoin & Poulin (2005); " +
                 "Sebastian Lague, \"Coding Adventure: Simulating Fluids\" and \"Rendering Fluids\""),
@@ -152,6 +154,7 @@ namespace PhysicsSim.Menu
                 "The fluid of demo 07 around a planet: gravity toward the centre with the inverse square law, and terrain given by a signed distance function that the particles collide with.",
                 "FL_FluidPlanet",
                 new[] { "Right panel: scenario, surface gravity, terrain height and the fluid settings",
+                        "V: show each step of the water",
                         "Left drag: pull the water  ·  Shift + left drag: push it",
                         "Right drag: orbit  ·  Middle drag: pan  ·  Wheel: zoom",
                         "Space: pause  ·  R: restart" },

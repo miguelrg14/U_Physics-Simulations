@@ -195,5 +195,35 @@ namespace PhysicsSim.Fluid2D.Tests
             Assert.AreEqual(d30, thirty.d, d30 * 5e-3);
             Assert.AreEqual(e30, fluid.KineticEnergy(), e30 * 0.02);
         }
+
+        [Test]
+        public void EveryViewOfTheWaterRenders()
+        {
+            if (UnityEngine.SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device");
+            var go = new UnityEngine.GameObject("Water test camera", typeof(UnityEngine.Camera));
+            var camera = go.GetComponent<UnityEngine.Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
+            camera.transform.position = new UnityEngine.Vector3(0f, 4.5f, -10f);
+            var water = new Water2D(camera) { Tank = new UnityEngine.Rect(-8f, 0f, 16f, 9f) };
+            try
+            {
+                var fluid = new SphFluid();
+                FluidScenarios.Load(fluid, FluidScenario.DamBreak, 0.13f);
+                fluid.Step(1f / 60f);
+                water.Prepare(fluid, 0.13f);
+                foreach (PhysicsSim.Shared.WaterView view in System.Enum.GetValues(typeof(PhysicsSim.Shared.WaterView)))
+                {
+                    water.View = view;
+                    water.Render();
+                    Assert.IsTrue(water.Picture.IsCreated(), $"{view}");
+                }
+            }
+            finally
+            {
+                water.Dispose();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }

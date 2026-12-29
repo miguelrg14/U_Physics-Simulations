@@ -2,6 +2,11 @@
 
 Escena `FL_Fluid2D` · código en `Project/Assets/06_Fluid2D`.
 
+## Cómo se dibuja
+
+Por defecto se ve como agua: un campo de manchas desenfocado, con umbral, normal, fondo refractado y espuma donde
+las vecinas se mueven distinto. **V** enseña cada paso. Explicado en [Agua con shaders](Agua_con_shaders.md).
+
 ## Idea
 
 Cada partícula es un trocito de agua. Su **densidad** es la suma de los kernels de sus vecinas:

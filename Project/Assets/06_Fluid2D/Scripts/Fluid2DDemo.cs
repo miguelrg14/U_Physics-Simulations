@@ -25,6 +25,8 @@ namespace PhysicsSim.Fluid2D
         float nextSample;
 
         ShapeBatch shapes;
+        Water2D water;
+        float smoothedFrameMs;
         Camera2D camera2D;
         Camera cam;
 
@@ -42,10 +44,15 @@ namespace PhysicsSim.Fluid2D
                 cam.backgroundColor = new Color32(10, 12, 18, 255);
                 camera2D.View = new Rect(fluid.MinX - 0.5f, fluid.MinY - 0.5f, fluid.MaxX - fluid.MinX + 1f, fluid.MaxY - fluid.MinY + 1f);
             }
+            water = new Water2D(cam) { Tank = new Rect(fluid.MinX, fluid.MinY, fluid.MaxX - fluid.MinX, fluid.MaxY - fluid.MinY) };
             Load(scenario);
         }
 
-        void OnDestroy() => shapes?.Dispose();
+        void OnDestroy()
+        {
+            shapes?.Dispose();
+            water?.Dispose();
+        }
 
         void Load(FluidScenario value)
         {
@@ -58,7 +65,10 @@ namespace PhysicsSim.Fluid2D
 
         void Update()
         {
+            float passed = Time.unscaledDeltaTime * 1000f;
+            smoothedFrameMs = smoothedFrameMs <= 0 ? passed : Mathf.Lerp(smoothedFrameMs, passed, 0.05f);
             if (LabInput.KeyDown(Key.Space)) paused = !paused;
+            if (LabInput.KeyDown(Key.V)) water.NextView();
             if (LabInput.KeyDown(Key.R) && !LabInput.Shift) Load(scenario);
 
             fluid.InteractionStrength = 0f;
@@ -99,8 +109,15 @@ namespace PhysicsSim.Fluid2D
                 shapes.Circle(new Vector3(fluid.ObstacleX, fluid.ObstacleY), fluid.ObstacleRadius, frame);
             }
 
+            bool discs = water.View == WaterView.Particles || !water.Supported;
+            if (!discs)
+            {
+                water.Prepare(fluid, spacing);
+                water.Show();
+            }
+
             float radius = spacing * 0.75f;
-            for (int i = 0; i < fluid.Count; i++)
+            for (int i = 0; discs && i < fluid.Count; i++)
             {
                 Color color;
                 if (colorMode == ColorMode.Speed)
@@ -149,8 +166,8 @@ namespace PhysicsSim.Fluid2D
             interactionStrength = PanelGUI.Slider("Strength", interactionStrength, 5f, 120f, "0");
             fluid.InteractionRadius = PanelGUI.Slider("Radius", fluid.InteractionRadius, 0.5f, 4f, "0.0");
 
-            PanelGUI.Header("View");
-            colorMode = PanelGUI.Toolbar(colorMode, new[] { "Speed", "Density" });
+            water.Panel();
+            if (water.View == WaterView.Particles) colorMode = PanelGUI.Toolbar(colorMode, new[] { "Speed", "Density" });
 
             PanelGUI.Header("Statistics");
             PanelGUI.Value("Particles", fluid.Count.ToString("N0"));
@@ -158,6 +175,7 @@ namespace PhysicsSim.Fluid2D
             if (Threads.Available) fluid.Parallel = PanelGUI.Toggle("Jobs on all cores", fluid.Parallel);
             else PanelGUI.Muted("One thread on the web");
             PanelGUI.Value("Simulation per frame", $"{frameMs:0.0} ms");
+            PanelGUI.Value("Frame", $"{smoothedFrameMs:0.0} ms · {1000f / Mathf.Max(smoothedFrameMs, 0.01f):0} fps");
             LineChart.Draw(PanelGUI.Reserve(100), new[] { densitySeries }, format: "0.00'x'", caption: "mean density / rest density");
 
             GUILayout.BeginHorizontal();

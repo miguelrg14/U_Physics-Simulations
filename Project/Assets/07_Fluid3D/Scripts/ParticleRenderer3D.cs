@@ -28,12 +28,16 @@ namespace PhysicsSim.Fluid3D
         {
             public float3 Center;
             public float3 CornerAndColour;
+            /// <summary> Size and foam of the particle when it is drawn as water </summary>
+            public float2 Look;
         }
 
         readonly Material bufferMaterial, meshMaterial;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
         Mesh mesh;
         NativeArray<Vertex> vertices;
+        /// <summary> Summed velocity (xyz) and count (w) of the particles round each point, hashed by cell </summary>
+        NativeArray<float4> flow;
         int meshCount = -1;
 
         public ParticleRenderer3D()
@@ -53,10 +57,12 @@ namespace PhysicsSim.Fluid3D
 
         public void Dispose()
         {
+            meshCount = -1;
             Destroy(bufferMaterial);
             Destroy(meshMaterial);
             Destroy(mesh);
             if (vertices.IsCreated) vertices.Dispose();
+            if (flow.IsCreated) flow.Dispose();
         }
 
         static void Destroy(UnityEngine.Object o)
@@ -66,52 +72,18 @@ namespace PhysicsSim.Fluid3D
             else UnityEngine.Object.DestroyImmediate(o);
         }
 
-        public void Draw(Fluid3DEngine fluid, Bounds bounds)
+        /// <summary> Once per frame before <see cref="Record"/>: the CPU engine's particles become a mesh </summary>
+        public void Prepare(Fluid3DEngine fluid)
         {
-            if (fluid == null || fluid.Count == 0) return;
-            if (fluid is GpuFluid3D gpu) DrawBuffers(gpu, bounds);
-            else DrawMesh((CpuFluid3D)fluid, bounds);
-        }
-
-        void SetLook()
-        {
-            properties.SetFloat("Radius", Radius);
-            properties.SetColor("ColorSlow", Slow);
-            properties.SetColor("ColorMid", Mid);
-            properties.SetColor("ColorFast", Fast);
-        }
-
-        RenderParams Parameters(Material material, Bounds bounds) => new RenderParams(material)
-        {
-            worldBounds = bounds,
-            matProps = properties,
-            shadowCastingMode = ShadowCastingMode.Off,
-            receiveShadows = false,
-        };
-
-        void DrawBuffers(GpuFluid3D fluid, Bounds bounds)
-        {
-            if (bufferMaterial == null) return;
-            properties.SetBuffer("Positions", fluid.Positions);
-            properties.SetBuffer("Velocities", fluid.Velocities);
-            properties.SetBuffer("Densities", fluid.Densities);
-            properties.SetFloat("MaxSpeed", MaxSpeed);
-            properties.SetFloat("RestDensity", fluid.Settings.RestDensity);
-            properties.SetInt("ColorMode", (int)Mode);
-            SetLook();
-            Graphics.RenderPrimitives(Parameters(bufferMaterial, bounds), MeshTopology.Triangles, 6, fluid.Count);
-        }
-
-        void DrawMesh(CpuFluid3D fluid, Bounds bounds)
-        {
-            if (meshMaterial == null) return;
-            int count = fluid.Count;
-            if (mesh == null || vertices.Length < count * 4) CreateMesh(fluid.Capacity);
+            if (!(fluid is CpuFluid3D cpu) || cpu.Count == 0) return;
+            int count = cpu.Count;
+            if (mesh == null || vertices.Length < count * 4) CreateMesh(cpu.Capacity);
+            if (!flow.IsCreated) flow = new NativeArray<float4>(8192, Allocator.Persistent);
 
             new QuadsJob
             {
-                Count = count, ByDensity = Mode == ColorMode.Density, MaxSpeed = MaxSpeed, RestDensity = fluid.Settings.RestDensity,
-                Positions = fluid.Positions, Velocities = fluid.Velocities, Densities = fluid.Densities, Vertices = vertices,
+                Count = count, ByDensity = Mode == ColorMode.Density, MaxSpeed = MaxSpeed, RestDensity = cpu.Settings.RestDensity,
+                Positions = cpu.Positions, Velocities = cpu.Velocities, Densities = cpu.Densities, Vertices = vertices, Flow = flow,
             }.Run();
 
             const MeshUpdateFlags flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
@@ -121,9 +93,40 @@ namespace PhysicsSim.Fluid3D
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, count * 6), flags);
                 meshCount = count;
             }
-            mesh.bounds = bounds;
-            SetLook();
-            Graphics.RenderMesh(Parameters(meshMaterial, bounds), mesh, 0, Matrix4x4.identity);
+        }
+
+        void SetParticles(GpuFluid3D fluid)
+        {
+            properties.SetBuffer("Positions", fluid.Positions);
+            properties.SetBuffer("Velocities", fluid.Velocities);
+            properties.SetBuffer("Densities", fluid.Densities);
+            properties.SetFloat("RestDensity", fluid.Settings.RestDensity);
+        }
+
+        /// <summary> The particles as shaded spheres, into whatever the command buffer is drawing </summary>
+        public void Record(CommandBuffer commands, Fluid3DEngine fluid)
+        {
+            if (fluid == null || fluid.Count == 0) return;
+            properties.SetFloat("Radius", Radius);
+            properties.SetColor("ColorSlow", Slow);
+            properties.SetColor("ColorMid", Mid);
+            properties.SetColor("ColorFast", Fast);
+            properties.SetFloat("MaxSpeed", MaxSpeed);
+            properties.SetInt("ColorMode", (int)Mode);
+            Record(commands, fluid, fluid is GpuFluid3D ? bufferMaterial : meshMaterial, 0);
+        }
+
+        /// <summary> The particles with another material: one for the buffers, one for the mesh </summary>
+        public void Record(CommandBuffer commands, Fluid3DEngine fluid, Material material, int pass)
+        {
+            if (fluid == null || fluid.Count == 0 || material == null) return;
+            if (fluid is GpuFluid3D gpu)
+            {
+                SetParticles(gpu);
+                commands.DrawProcedural(Matrix4x4.identity, material, pass, MeshTopology.Triangles, 6, gpu.Count, properties);
+            }
+            else if (mesh != null && meshCount == fluid.Count)
+                commands.DrawMesh(mesh, Matrix4x4.identity, material, 0, pass, properties);
         }
 
         void CreateMesh(int capacity)
@@ -133,9 +136,11 @@ namespace PhysicsSim.Fluid3D
             vertices = new NativeArray<Vertex>(capacity * 4, Allocator.Persistent);
             mesh = new Mesh { name = "Particles", hideFlags = HideFlags.HideAndDontSave };
             mesh.MarkDynamic();
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100f);
             mesh.SetVertexBufferParams(capacity * 4,
                 new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 3));
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 3),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2));
             // The indices never change: two triangles per quad
             var indices = new int[capacity * 6];
             for (int i = 0; i < capacity; i++)
@@ -159,18 +164,32 @@ namespace PhysicsSim.Fluid3D
             [ReadOnly] public NativeArray<float2> Densities;
             public NativeArray<Vertex> Vertices;
 
+            public NativeArray<float4> Flow;
+
+            static int Cell(float3 p) => (int)(math.hash((int3)math.floor(p / 0.25f)) & 8191);
+
             public void Execute()
             {
+                // Water breaks where neighbours move differently: a falling stream moves as one and stays clear
+                for (int c = 0; c < Flow.Length; c++) Flow[c] = 0;
+                for (int i = 0; i < Count; i++) Flow[Cell(Positions[i])] += new float4(Velocities[i], 1f);
                 for (int i = 0; i < Count; i++)
                 {
                     float t = ByDensity
                         ? math.saturate((Densities[i].x / RestDensity - 0.8f) / 0.4f)
                         : math.saturate(math.length(Velocities[i]) / MaxSpeed);
                     float3 p = Positions[i];
-                    Vertices[i * 4] = new Vertex { Center = p, CornerAndColour = new float3(-1, -1, t) };
-                    Vertices[i * 4 + 1] = new Vertex { Center = p, CornerAndColour = new float3(1, -1, t) };
-                    Vertices[i * 4 + 2] = new Vertex { Center = p, CornerAndColour = new float3(1, 1, t) };
-                    Vertices[i * 4 + 3] = new Vertex { Center = p, CornerAndColour = new float3(-1, 1, t) };
+                    // The same size as SizeAndFoam in PhysicsSim-WaterSplat.hlsl; the foam is finer here
+                    float crowd = Densities[i].x / RestDensity, speed = math.length(Velocities[i]);
+                    var look = new float2(math.lerp(0.6f, 1f, math.saturate((crowd - 0.35f) / 0.45f)),
+                        0f);
+                    float4 around = Flow[Cell(p)];
+                    float churn = math.length(Velocities[i] - around.xyz / around.w);
+                    look.y = math.saturate((churn - 0.45f) / 0.9f) * math.saturate((speed - 1.2f) / 1.5f);
+                    Vertices[i * 4] = new Vertex { Center = p, CornerAndColour = new float3(-1, -1, t), Look = look };
+                    Vertices[i * 4 + 1] = new Vertex { Center = p, CornerAndColour = new float3(1, -1, t), Look = look };
+                    Vertices[i * 4 + 2] = new Vertex { Center = p, CornerAndColour = new float3(1, 1, t), Look = look };
+                    Vertices[i * 4 + 3] = new Vertex { Center = p, CornerAndColour = new float3(-1, 1, t), Look = look };
                 }
             }
         }

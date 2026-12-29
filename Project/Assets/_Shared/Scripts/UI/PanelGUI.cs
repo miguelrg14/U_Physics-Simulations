@@ -28,7 +28,10 @@ namespace PhysicsSim.Shared
         public static float Scale { get; private set; } = 1f;
 
         /// <summary> Width of the panel in screen pixels, margins included </summary>
-        public static float ScreenWidth => (ReferenceWidth + 24f) * OverlayScale.Current;
+        public static float ScreenWidth => Hidden ? 0f : (ReferenceWidth + 24f) * OverlayScale.Current;
+
+        /// <summary> Draws the panel off screen, for pictures of the scene alone </summary>
+        public static bool Hidden;
 
         /// <summary>
         ///     Screen pixels taken on the left by another overlay (the help panel while it is open)
@@ -51,7 +54,7 @@ namespace PhysicsSim.Shared
 
             float margin = 12 * Scale;
             float width = Mathf.Min(ReferenceWidth * Scale, Screen.width - margin * 2);
-            var area = new Rect(Screen.width - width - margin, margin, width, Screen.height - margin * 2);
+            var area = new Rect(Hidden ? Screen.width + margin : Screen.width - width - margin, margin, width, Screen.height - margin * 2);
             GUILayout.BeginArea(area);
             scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
             GUILayout.BeginVertical(panel);

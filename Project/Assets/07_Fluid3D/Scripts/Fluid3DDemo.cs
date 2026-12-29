@@ -34,11 +34,14 @@ namespace PhysicsSim.Fluid3D
         ColorMode colorMode = ColorMode.Speed;
         bool paused;
         float interactionStrength = 30f;
+        /// <summary> -fluidPause N stops after N steps, so captures of every view show the same instant </summary>
+        int steps, pauseAfter;
         float baseBoxX = 8f;
         float waveAmplitude = 0.12f, wavePeriod = 2.5f, waveTime;
         string error;
 
         ParticleRenderer3D particles;
+        WaterRenderer water;
         ShapeBatch shapes;
         OrbitCamera orbit;
         Camera cam;
@@ -66,11 +69,16 @@ namespace PhysicsSim.Fluid3D
 
             particles = new ParticleRenderer3D { Radius = Spacing * 0.6f };
             engine = Fluid3DEngine.Preferred;
+            // Integrated graphics run 36,000 particles below 45 fps: they start on the CPU engine (the panel switches)
+            if (ScreenImage.WeakChip && Fluid3DEngine.Argument("-fluidEngine") != "compute") engine = FluidEngineKind.Cpu;
             if (!particles.CanDraw(engine))
             {
                 error = "This device can run neither of the two engines of this fluid: its graphics cannot draw the particles.";
                 return;
             }
+            water = new WaterRenderer(cam, particles) { Spacing = Spacing };
+            water.ReadArguments();
+            int.TryParse(Fluid3DEngine.Argument("-fluidPause"), out pauseAfter);
             // For captures and comparisons: -fluidScenario Dam|TwoDams|Drop|Waves
             if (Enum.TryParse(Fluid3DEngine.Argument("-fluidScenario"), true, out Scenario first)) scenario = first;
             CreateEngine();
@@ -81,6 +89,7 @@ namespace PhysicsSim.Fluid3D
         {
             float previous = fluid?.InteractionRadius / size ?? 1f;
             fluid?.Dispose();
+            water.Fluid = null;
             size = engine == FluidEngineKind.Compute ? 1f : CpuSize;
             settings.BoxY = 5f * size;
             settings.BoxZ = 4f * size;
@@ -93,7 +102,7 @@ namespace PhysicsSim.Fluid3D
             if (orbit != null)
             {
                 orbit.Target = new Vector3(0f, 1.6f * size, 0f);
-                orbit.Distance = 13f * size;
+                orbit.Distance = 11.5f * size * Fluid3DEngine.Zoom;
             }
             meanDensity = maxDensity = 0;
             readbackPending = false;
@@ -102,6 +111,7 @@ namespace PhysicsSim.Fluid3D
 
         void OnDestroy()
         {
+            water?.Dispose();
             fluid?.Dispose();
             shapes?.Dispose();
             particles?.Dispose();
@@ -153,6 +163,7 @@ namespace PhysicsSim.Fluid3D
             frameMs = frameMs <= 0 ? Time.unscaledDeltaTime * 1000f : Mathf.Lerp(frameMs, Time.unscaledDeltaTime * 1000f, 0.05f);
             if (fluid == null) return;
             if (LabInput.KeyDown(Key.Space)) paused = !paused;
+            if (LabInput.KeyDown(Key.V)) water.NextView();
             if (LabInput.KeyDown(Key.R) && !LabInput.Shift) Load(scenario);
 
             fluid.InteractionStrength = 0f;
@@ -177,6 +188,7 @@ namespace PhysicsSim.Fluid3D
             // One fixed step per frame whatever the frame took: a slow machine sees it in slow motion, never a spiral
             var watch = System.Diagnostics.Stopwatch.StartNew();
             fluid.Step(TimeStep);
+            if (++steps == pauseAfter) paused = true;
             double ms = watch.Elapsed.TotalMilliseconds;
             simulationMs = simulationMs <= 0 ? ms : simulationMs + (ms - simulationMs) * 0.05;
             RequestStatistics();
@@ -220,7 +232,6 @@ namespace PhysicsSim.Fluid3D
         void LateUpdate()
         {
             shapes.Clear();
-            DrawBox();
             if (fluid != null && fluid.InteractionStrength != 0)
             {
                 var c = fluid.InteractionPoint;
@@ -234,24 +245,11 @@ namespace PhysicsSim.Fluid3D
 
             if (fluid == null) return;
             particles.Mode = colorMode == ColorMode.Speed ? ParticleRenderer3D.ColorMode.Speed : ParticleRenderer3D.ColorMode.Density;
-            particles.Draw(fluid, new Bounds(new Vector3(0f, MaxBox.y * 0.5f, 0f), MaxBox * 1.2f));
-        }
-
-        void DrawBox()
-        {
-            float hx = 0.5f * settings.BoxX, hz = 0.5f * settings.BoxZ, y = settings.BoxY;
-            var color = new Color32(80, 92, 115, 255);
-            var corners = new[]
-            {
-                new Vector3(-hx, 0, -hz), new Vector3(hx, 0, -hz), new Vector3(hx, 0, hz), new Vector3(-hx, 0, hz),
-                new Vector3(-hx, y, -hz), new Vector3(hx, y, -hz), new Vector3(hx, y, hz), new Vector3(-hx, y, hz),
-            };
-            for (int i = 0; i < 4; i++)
-            {
-                shapes.Line(corners[i], corners[(i + 1) % 4], color);
-                shapes.Line(corners[i + 4], corners[(i + 1) % 4 + 4], color);
-                shapes.Line(corners[i], corners[i + 4], color);
-            }
+            particles.Prepare(fluid);
+            water.Fluid = fluid;
+            water.BoxMin = new Vector3(-0.5f * settings.BoxX, 0f, -0.5f * settings.BoxZ);
+            water.BoxMax = new Vector3(0.5f * settings.BoxX, settings.BoxY, 0.5f * settings.BoxZ);
+            water.Show();
         }
 
         // ------------------------------------------------------------------ UI
@@ -303,8 +301,8 @@ namespace PhysicsSim.Fluid3D
             interactionStrength = PanelGUI.Slider("Strength", interactionStrength, 5f, 100f, "0");
             fluid.InteractionRadius = PanelGUI.Slider("Radius", fluid.InteractionRadius, 0.3f * size, 2.5f * size, "0.0");
 
-            PanelGUI.Header("View");
-            colorMode = PanelGUI.Toolbar(colorMode, new[] { "Speed", "Density" });
+            water.Panel();
+            if (water.View == WaterView.Particles) colorMode = PanelGUI.Toolbar(colorMode, new[] { "Speed", "Density" });
 
             PanelGUI.Header("Statistics");
             PanelGUI.Value("Grid", $"{fluid.CellCount:N0} cells");

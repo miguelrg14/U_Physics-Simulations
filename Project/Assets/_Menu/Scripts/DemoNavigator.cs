@@ -48,6 +48,8 @@ namespace PhysicsSim.Menu
             {
                 float.TryParse(Argument("-captureDelay") ?? "4", System.Globalization.NumberStyles.Float,
                                System.Globalization.CultureInfo.InvariantCulture, out float delay);
+                // -captureClean 1: the scene alone, without panels (thumbnails)
+                if (Argument("-captureClean") != null) instance.hideOverlay = PanelGUI.Hidden = true;
                 instance.StartCoroutine(instance.CaptureAndQuit(captureScene, captureOut, delay));
             }
         }
@@ -64,7 +66,14 @@ namespace PhysicsSim.Menu
         {
             Application.runInBackground = true; // or it stops when another window is on top
             if (scene != DemoCatalog.MenuScene || !InMenu) SceneManager.LoadScene(scene);
-            yield return new WaitForSecondsRealtime(delay);
+            // The average frame of the last seconds goes to the log, for timings
+            float window = Mathf.Min(4f, delay * 0.5f);
+            yield return new WaitForSecondsRealtime(delay - window);
+            int first = Time.frameCount;
+            float start = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(window);
+            float ms = (Time.realtimeSinceStartup - start) * 1000f / Mathf.Max(1, Time.frameCount - first);
+            Debug.Log($"[Capture] {scene}: {ms:0.0} ms per frame, {1000f / ms:0} fps on {SystemInfo.graphicsDeviceName}");
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(path);
             yield return new WaitForSecondsRealtime(1f);

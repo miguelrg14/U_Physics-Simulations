@@ -3,6 +3,7 @@
     "rootNamespace": "PhysicsSim.Fluid2D.Tests",
     "references": [
         "PhysicsSim.Fluid2D",
+        "PhysicsSim.Shared",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

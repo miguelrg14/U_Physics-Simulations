@@ -34,6 +34,10 @@ namespace PhysicsSim.Fluid3D
             return i >= 0 && i + 1 < args.Length ? args[i + 1].ToLowerInvariant() : null;
         }
 
+        /// <summary> -fluidZoom 0.8 brings the demo's camera closer, for pictures </summary>
+        public static float Zoom => float.TryParse(Argument("-fluidZoom"), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float zoom) && zoom > 0f ? zoom : 1f;
+
         /// <summary> Compute where the device has it, unless the CPU engine is asked for </summary>
         public static FluidEngineKind Preferred =>
             ForceCpu || !GpuFluid3D.Supported || Argument("-fluidEngine") == "cpu" ? FluidEngineKind.Cpu : FluidEngineKind.Compute;

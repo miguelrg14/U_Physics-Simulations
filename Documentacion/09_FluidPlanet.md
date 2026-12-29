@@ -2,6 +2,11 @@
 
 Escena `FL_FluidPlanet` · código en `Project/Assets/09_FluidPlanet` (usa el motor de `07_Fluid3D`).
 
+## Cómo se dibuja
+
+El océano se dibuja como una superficie de agua en espacio de pantalla, recortada contra el planeta: ver
+[Agua con shaders](Agua_con_shaders.md). La espuma del motor en CPU aparece donde las vecinas se mueven distinto.
+
 ## Idea
 
 El fluido de la demo 07 alrededor de un planeta. Solo cambian dos cosas del modelo:
@@ -64,6 +69,5 @@ Sin compute shaders (web) corre el motor en CPU de la demo 07, con el planeta a 
 
 ## Pendiente
 
-- Render de superficie del agua (como en la 07).
 - Rotación del planeta (Coriolis) y una luna con mareas.
 - Atmósfera con dispersión (pertenece más a U_Shaders-and-VFX).

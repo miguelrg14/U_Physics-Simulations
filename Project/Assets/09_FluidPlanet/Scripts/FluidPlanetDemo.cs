@@ -30,6 +30,7 @@ namespace PhysicsSim.FluidPlanet
         /// <summary> Terrain height as the panel shows it, for a planet of the full size </summary>
         float terrain = 0.45f;
         ParticleRenderer3D particles;
+        WaterRenderer water;
         Scenario scenario = Scenario.Ocean;
         bool paused;
         float interactionStrength = 30f;
@@ -84,6 +85,8 @@ namespace PhysicsSim.FluidPlanet
                 error = "This device can run neither of the two engines of this fluid: its graphics cannot draw the particles.";
                 return;
             }
+            water = new WaterRenderer(cam, particles) { Spacing = Spacing, PlanetMaterial = planetMaterial, Absorption = 3.2f, Sun = new Vector3(0.5f, 0.6f, -0.6f) };
+            water.ReadArguments();
             // For captures and comparisons: -fluidScenario Ocean|DeepOcean|Comet|Rain
             if (System.Enum.TryParse(Fluid3DEngine.Argument("-fluidScenario"), true, out Scenario first)) scenario = first;
             CreateEngine();
@@ -93,6 +96,7 @@ namespace PhysicsSim.FluidPlanet
         void CreateEngine()
         {
             fluid?.Dispose();
+            water.Fluid = null;
             size = engine == FluidEngineKind.Compute ? 1f : CpuSize;
             planet.Radius = 2.5f * size;
             planet.Amplitude = terrain * size;
@@ -104,7 +108,7 @@ namespace PhysicsSim.FluidPlanet
                 ? new GpuFluid3D(settings, Capacity, box)
                 : new CpuFluid3D(settings, 20000, box);
             fluid.InteractionRadius = 1.2f * size;
-            if (orbit != null) orbit.Distance = 12f * size;
+            if (orbit != null) orbit.Distance = 10f * size * Fluid3DEngine.Zoom;
             meanDensity = maxDensity = 0;
             readbackPending = false;
             Load(scenario);
@@ -112,6 +116,7 @@ namespace PhysicsSim.FluidPlanet
 
         void OnDestroy()
         {
+            water?.Dispose();
             fluid?.Dispose();
             particles?.Dispose();
             shapes?.Dispose();
@@ -170,6 +175,7 @@ namespace PhysicsSim.FluidPlanet
             frameMs = frameMs <= 0 ? Time.unscaledDeltaTime * 1000f : Mathf.Lerp(frameMs, Time.unscaledDeltaTime * 1000f, 0.05f);
             if (fluid == null) return;
             if (LabInput.KeyDown(Key.Space)) paused = !paused;
+            if (LabInput.KeyDown(Key.V)) water.NextView();
             if (LabInput.KeyDown(Key.R) && !LabInput.Shift) Load(scenario);
 
             fluid.InteractionStrength = 0f;
@@ -240,13 +246,8 @@ namespace PhysicsSim.FluidPlanet
                 if (planetMesh != null) Destroy(planetMesh);
                 planetMesh = PlanetMesh.Build(planet, 96);
                 meshAmplitude = planet.Amplitude;
+                planetMaterial?.SetFloat("_Amplitude", planet.Amplitude);
             }
-            if (planetMaterial != null)
-            {
-                var parameters = new RenderParams(planetMaterial) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-                Graphics.RenderMesh(parameters, planetMesh, 0, Matrix4x4.identity);
-            }
-
             shapes.Clear();
             if (fluid != null && fluid.InteractionStrength != 0)
             {
@@ -259,7 +260,14 @@ namespace PhysicsSim.FluidPlanet
             }
             shapes.Render();
 
-            particles?.Draw(fluid, new Bounds(Vector3.zero, Vector3.one * (Space * size * 1.2f)));
+            if (fluid == null) return;
+            particles.Prepare(fluid);
+            water.Fluid = fluid;
+            water.Planet = planetMesh;
+            water.PlanetRadius = planet.Radius;
+            water.BoxMin = Vector3.one * (-0.5f * Space * size);
+            water.BoxMax = -water.BoxMin;
+            water.Show();
         }
 
         // ------------------------------------------------------------------ UI
@@ -313,8 +321,8 @@ namespace PhysicsSim.FluidPlanet
             PanelGUI.Header("Mouse (left pulls, Shift + left pushes)");
             interactionStrength = PanelGUI.Slider("Strength", interactionStrength, 5f, 100f, "0");
 
-            PanelGUI.Header("View");
-            particles.Mode = PanelGUI.Toolbar(particles.Mode, new[] { "Speed", "Density" });
+            water.Panel();
+            if (water.View == WaterView.Particles) particles.Mode = PanelGUI.Toolbar(particles.Mode, new[] { "Speed", "Density" });
 
             PanelGUI.Header("Statistics");
             PanelGUI.Value("Grid", $"{fluid.CellCount:N0} cells");

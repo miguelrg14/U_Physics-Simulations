@@ -220,5 +220,35 @@ namespace PhysicsSim.FluidPlanet.Tests
                 Call("OnDestroy");
             }
         }
+
+        [Test]
+        public void EveryViewOfThePlanetRenders()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device");
+            Fluid3DEngine.ForceCpu = true;
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/09_FluidPlanet/Scenes/FL_FluidPlanet.unity");
+            var demo = UnityEngine.Object.FindAnyObjectByType<FluidPlanetDemo>();
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Call(string name) => typeof(FluidPlanetDemo).GetMethod(name, hidden).Invoke(demo, null);
+            try
+            {
+                Call("Awake");
+                for (int i = 0; i < 3; i++) Call("Update");
+                var water = (WaterRenderer)typeof(FluidPlanetDemo).GetField("water", hidden).GetValue(demo);
+                foreach (PhysicsSim.Shared.WaterView view in Enum.GetValues(typeof(PhysicsSim.Shared.WaterView)))
+                {
+                    water.View = view;
+                    Call("LateUpdate");
+                    water.Render();
+                    Assert.IsTrue(water.Picture.IsCreated(), $"{view}");
+                }
+            }
+            finally
+            {
+                Fluid3DEngine.ForceCpu = false;
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+                Call("OnDestroy");
+            }
+        }
     }
 }
