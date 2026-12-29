@@ -28,6 +28,7 @@ namespace PhysicsSim.Fluid3D
         NativeArray<int> cellStart;
         NativeList<Pair> pairs;
         int3 gridDims;
+        PlanetTable table;
 
         public override int CellCount => gridDims.x * gridDims.y * gridDims.z;
 
@@ -49,6 +50,7 @@ namespace PhysicsSim.Fluid3D
             float h = settings.SmoothingRadius;
             gridDims = math.max(1, (int3)math.ceil((float3)maxBox / h));
             cellStart = new NativeArray<int>(CellCount + 1, Allocator.Persistent);
+            table = new PlanetTable(Allocator.Persistent);
         }
 
         public override void Dispose()
@@ -56,7 +58,7 @@ namespace PhysicsSim.Fluid3D
             if (!positions.IsCreated) return;
             positions.Dispose(); velocities.Dispose(); sortedPositions.Dispose(); sortedVelocities.Dispose();
             accelerations.Dispose(); densities.Dispose(); terms.Dispose(); cellOf.Dispose(); pairEnd.Dispose();
-            cellStart.Dispose(); pairs.Dispose();
+            cellStart.Dispose(); pairs.Dispose(); table.Dispose();
         }
 
         public override void Load(Vector3[] p, Vector3[] v, int count)
@@ -112,6 +114,7 @@ namespace PhysicsSim.Fluid3D
                 HasPlanet = s.Planet != null,
                 PlanetRadius = s.Planet?.Radius ?? 1f,
                 PlanetAmplitude = s.Planet?.Amplitude ?? 0f,
+                Table = table,
                 InteractionPoint = InteractionPoint,
                 InteractionStrength = InteractionStrength,
                 InteractionRadius = InteractionRadius,
@@ -140,6 +143,7 @@ namespace PhysicsSim.Fluid3D
             public int3 Dims;
             public bool Radial, HasPlanet;
             public float PlanetRadius, PlanetAmplitude, InteractionStrength, InteractionRadius;
+            public PlanetTable Table;
 
             public NativeArray<float3> Positions, Velocities, SortedPositions, SortedVelocities, Accelerations;
             public NativeArray<float2> Densities, Terms;
@@ -351,29 +355,11 @@ namespace PhysicsSim.Fluid3D
                 // Most particles are far above the highest mountain: no need to evaluate the terrain
                 float top = PlanetRadius + 1.2f * PlanetAmplitude;
                 if (math.lengthsq(p) > top * top) return;
-                float d = PlanetDistance(p);
+                float d = Table.Distance(p, PlanetRadius, PlanetAmplitude, out float3 n);
                 if (d >= 0f) return;
-                const float e = 1e-3f;
-                var g = new float3(PlanetDistance(p + new float3(e, 0, 0)) - PlanetDistance(p - new float3(e, 0, 0)),
-                                   PlanetDistance(p + new float3(0, e, 0)) - PlanetDistance(p - new float3(0, e, 0)),
-                                   PlanetDistance(p + new float3(0, 0, e)) - PlanetDistance(p - new float3(0, 0, e)));
-                float length = math.length(g);
-                float3 n = length > 1e-12f ? g / length : new float3(0, 1, 0);
                 p -= n * d;
                 float vn = math.dot(v, n);
                 if (vn < 0) v -= (1f + WallBounce) * vn * n;
-            }
-
-            // Same formulas as PlanetSdf.cs and PhysicsSim-Fluid3D.compute
-            float PlanetDistance(float3 p)
-            {
-                float r = math.length(p);
-                if (r < 1e-5f) return -PlanetRadius;
-                float3 d = p / r;
-                float continents = math.sin(2.6f * d.x + 1.3f) * math.sin(2.2f * d.y + 0.4f) * math.sin(2.8f * d.z + 2.1f);
-                float ranges = math.sin(5.3f * d.x + 4.1f * d.z + 0.7f) * math.cos(4.6f * d.y - 1.1f);
-                float hills = math.sin(9.1f * d.y + 7.3f * d.x + 2.2f) * math.sin(8.7f * d.z - 1.9f);
-                return r - (PlanetRadius + PlanetAmplitude * (0.9f * continents + 0.2f * ranges + 0.075f * hills));
             }
         }
     }

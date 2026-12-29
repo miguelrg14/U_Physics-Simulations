@@ -55,6 +55,8 @@ namespace PhysicsSim.FluidPlanet
                 BoxX = Space, BoxY = Space, BoxZ = Space, BoxBottom = -0.5f * Space,
                 RadialGravity = true, Planet = planet,
             };
+            // One thread (web): three substeps instead of four keep the simulation near 12 ms per frame, and it settles the same
+            if (!Threads.Available) settings.Substeps = 3;
             cam = Camera.main;
             if (cam != null)
             {

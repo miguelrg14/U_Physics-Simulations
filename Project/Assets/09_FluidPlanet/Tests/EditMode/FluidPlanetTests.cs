@@ -47,6 +47,28 @@ namespace PhysicsSim.FluidPlanet.Tests
         }
 
         [Test]
+        public void TheBakedTerrainOfTheCpuEngineMatchesTheSdf()
+        {
+            var planet = new PlanetSdf { Radius = 1.7f, Amplitude = 0.6f };
+            using var table = new PlanetTable(Unity.Collections.Allocator.Temp);
+            var random = new System.Random(5);
+            float worstDistance = 0, worstAngle = 0;
+            for (int k = 0; k < 20000; k++)
+            {
+                var d = new Vector3((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f).normalized;
+                // Within the reach of the terrain, above and below the ground
+                var p = d * (planet.Radius + planet.Amplitude * (2f * (float)random.NextDouble() - 1f));
+                float distance = table.Distance(new Unity.Mathematics.float3(p.x, p.y, p.z), planet.Radius, planet.Amplitude, out var n);
+                worstDistance = Mathf.Max(worstDistance, Mathf.Abs(planet.Distance(p.x, p.y, p.z) - distance));
+                var (nx, ny, nz) = planet.Normal(p.x, p.y, p.z);
+                worstAngle = Mathf.Max(worstAngle, Vector3.Angle(new Vector3(nx, ny, nz), new Vector3(n.x, n.y, n.z)));
+            }
+            UnityEngine.Debug.Log($"planet table: distance off by {worstDistance:0.00000}, normal by {worstAngle:0.000} degrees");
+            Assert.Less(worstDistance, 1e-3f);
+            Assert.Less(worstAngle, 1f);
+        }
+
+        [Test]
         public void GravityPointsToTheCentreAndFallsWithTheSquareOfTheDistance()
         {
             var settings = SmallPlanet();

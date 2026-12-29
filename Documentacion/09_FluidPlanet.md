@@ -35,6 +35,11 @@ pequeña, y la colisión solo necesita el signo y una buena normal:
 La misma fórmula está en `PlanetSdf.cs` y en `PhysicsSim-Fluid3D.compute`. Un test comprueba que `d = 0` justo
 en la superficie y que tiene el signo correcto por encima y por debajo.
 
+El motor en CPU no puede pagar esos senos con un solo hilo, así que usa la altura **precalculada** en las seis
+caras de un cubo (`PlanetTable.cs`, 128×128 por cara, con sus pendientes): una lectura bilineal da distancia y normal. Un test la
+compara con la fórmula exacta (error menor de 0,001 en distancia y de 1° en la normal). El paso de física de
+5.300 partículas baja de ~9 a ~6 ms en el editor con Burst.
+
 ## Malla del planeta
 
 Cube-sphere: seis rejillas de 96×96 normalizadas a la esfera y desplazadas por `altura`. Así los triángulos son
@@ -54,7 +59,8 @@ El grid denso cubre un cubo de 10 m (125.000 celdas); la mayoría están vacías
 GPU cuesta poco. ~11.000 partículas: 2,6 ms por frame.
 
 Sin compute shaders (web) corre el motor en CPU de la demo 07, con el planeta a 0,68 veces el tamaño y entre
-5.000 y 8.000 partículas según el escenario.
+5.000 y 8.000 partículas según el escenario. En web (un solo hilo) usa además 3 subpasos en lugar de 4: el
+océano se asienta igual.
 
 ## Tests
 
