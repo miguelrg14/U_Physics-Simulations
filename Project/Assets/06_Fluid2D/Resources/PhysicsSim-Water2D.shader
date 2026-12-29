@@ -148,9 +148,15 @@ Shader "Hidden/PhysicsSim/Water2D"
                 colour += float3(0.45, 0.65, 0.75) * saturate(1 - abs(f - 0.34) * 12) * saturate(n.y * 2);
 
                 float amount = smooth.g / max(f, 1e-3);
-                float grain = Noise(p * 9) * 0.6 + Noise(p * 21 + 7) * 0.4;
-                float foam = saturate(smoothstep(0.2, 0.9, amount) * (0.4 + grain));
-                colour = lerp(colour, float3(0.75, 0.85, 0.9), foam * 0.9);
+                // Streaks lying along the water and small round bubbles, thickest near the surface: the water shows between
+                float streak = Noise(p * float2(5, 9) + Noise(p * 2.5) * 3) * 0.7 + Noise(p * 17) * 0.3;
+                float2 cell = floor(p * 10), inside = frac(p * 10) - 0.5 - (float2(Hash(cell), Hash(cell + 7.3)) - 0.5) * 0.9;
+                float size = 0.08 + 0.2 * Hash(cell + 5.7);
+                float bubble = smoothstep(size, size - 0.08, length(inside)) * (0.4 + 0.6 * smoothstep(size * 0.3, size * 0.8, length(inside)))
+                             * step(1 - 0.45 * amount, Hash(cell + 3.1));
+                float foam = smoothstep(0.08, 0.6, amount) * saturate(smoothstep(0.45, 0.85, streak) * 0.65 + bubble);
+                foam *= 1 - 0.75 * smoothstep(0.55, 1, deep);
+                colour = lerp(colour, float3(0.8, 0.9, 0.93), foam * 0.75);
                 return float4(lerp(behind, colour, water), 1);
             }
             ENDHLSL

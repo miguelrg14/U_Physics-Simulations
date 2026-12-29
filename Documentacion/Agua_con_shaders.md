@@ -66,7 +66,8 @@ Dos trucos para que la superficie cierre:
 
 - el radio es `0,95 × separación`, bastante mayor que el de las bolitas (`0,6`);
 - una partícula con poca densidad alrededor (una gota suelta) se dibuja **más pequeña**, para que las gotas
-  parezcan gotas y no canicas.
+  parezcan gotas y no canicas. Sobre el planeta se encoge menos, y la que va rápida y suelta se dibuja
+  **estirada en la dirección de su velocidad** (un elipsoide): así un chorro fino no parece un collar de cuentas.
 
 La textura es de un canal en coma flotante (`RFloat`, o `RHalf` si no la hay). Se guarda la distancia **menos
 la distancia al centro de la escena**: los números quedan pequeños y en media precisión sobran decimales.
@@ -95,12 +96,12 @@ El radio se da **en unidades del mundo** y se convierte a píxeles según la dis
 la cercana se vean igual:
 
 ```hlsl
-float pixels = min(_FilterRadius * _PixelsPerUnit / z, 40);   // _PixelsPerUnit = alto / (2 tan(fov/2))
+float pixels = min(_FilterRadius * _PixelsPerUnit / z, 2.0 * _Taps);   // _PixelsPerUnit = alto / (2 tan(fov/2))
 ```
 
 Un filtro 2D de radio 10 cuesta 441 lecturas por píxel. Se hace **separable**: primero en horizontal y luego en
 vertical (42 lecturas). No es exacto en un filtro con bordes y deja rayas finas, que quita una pasada final
-pequeña de 5×5.
+pequeña de 5×5. Nunca se salta más de un píxel de cada dos (saltar más deja arañazos verticales).
 
 ## Paso 3: normales
 
@@ -139,7 +140,7 @@ la **espuma** de cada partícula, que solo sale donde el agua se rompe: en el mo
 mueven **distinto** unas de otras (un chorro que cae se mueve a una y sigue transparente); en compute, donde la
 partícula va rápida y a medio rodear.
 
-La media precisión (`RGHalf`) es a propósito: mezclar sumando en texturas de 32 bits necesita en WebGL 2 una
+En el azul va la rapidez, que aviva los rizos. La media precisión es a propósito: mezclar sumando en texturas de 32 bits necesita en WebGL 2 una
 extensión (`EXT_float_blend`) que no todos tienen.
 
 ## Paso 5: sombrear
@@ -150,7 +151,7 @@ extensión (`EXT_float_blend`) que no todos tienen.
 Si el píxel leído está **delante** del agua, no vale y se usa el original.
 
 ```hlsl
-float2 moved = uv - slope.xy * min(thick.r, 0.8) * 0.06;
+float2 moved = uv - slope.xy * min(thick.r, 0.8) * 0.035;   // slope: la normal promediada entre varios píxeles, para que las líneas no tiemblen
 ```
 
 **Absorción (Beer-Lambert).** La luz que sobrevive cae exponencialmente con el camino recorrido, y el rojo cae
@@ -163,19 +164,24 @@ float3 water = behind * through + body * (1 - through.g);
 
 Lo que no llega desde detrás se sustituye por el color propio del agua (luz dispersada dentro).
 
-**Fresnel (aproximación de Schlick).** Mirando de frente el agua refleja un 2 %; en ángulo rasante, casi todo.
-Es lo que más "vende" que es agua.
+**Fresnel (aproximación de Schlick).** Mirando de frente el agua real refleja un 2 %; en ángulo rasante, casi
+todo. Es lo que más "vende" que es agua. En el tanque se exagera un poco (6 % y exponente 3), porque un agua
+quieta vista desde arriba casi no reflejaría nada.
 
 ```hlsl
-float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(n, v)), 5);
-water = lerp(water, Sky(reflect(-v, n), up), fresnel);
+float fresnel = 0.06 + 0.94 * pow(1 - saturate(dot(rizada, v)), 3);
+water = lerp(water, Sky(reflect(-v, rizada), up), fresnel);
 ```
+
+**Algo que reflejar.** Un cielo liso reflejado no se nota: el cielo que ve el agua tiene una banda clara sobre
+el horizonte y ventanas altas. **Rizos:** a la normal (solo para reflejar) se le suman tres trenes de ondas
+cruzados, torcidos con ruido, más fuertes donde el agua corre.
 
 **Sol.** `pow(dot(r, sol), 250)`: el reflejo del rayo apunta casi al sol. El exponente alto hace el punto
 pequeño y duro, como en el agua.
 
 **Espuma.** `verde / rojo` del grosor da qué parte del agua del rayo está rompiendo. Se multiplica por un ruido
-fijo al mundo para que sea granulada y se mezcla con blanco.
+fijo al mundo para que sea granulada y se mezcla con blanco. Los chorros finos nunca salen blancos.
 
 **Bordes.** El borde fino se desvanece con el grosor (`saturate(thick.r / 0.03)`) y el contorno se suaviza con
 la **cobertura**: cuántas de las cuatro distancias que rodean al píxel son agua. Así no se ven escalones aunque
@@ -194,7 +200,8 @@ animados donde hay agua encima, con una textura de 128×64 que mira desde arriba
 En 2D no hay profundidad, pero la idea es la misma con un **campo** (recortado al tanque): cada partícula suma una mancha suave
 `(1 − r²)³`, se desenfoca, y donde la suma pasa de `0,3` hay agua. La pendiente del campo hace de normal, y un
 desenfoque mucho más ancho dice cuánto "dentro" está un punto (hace de grosor y, por su pendiente suave, dobla
-las líneas del fondo sin temblor). La espuma nace donde las vecinas se mueven distinto y dura un segundo y medio.
+las líneas del fondo sin temblor). La espuma nace donde las vecinas **chocan** (deslizar junto a una pared o el suelo no cuenta), dura un segundo y
+medio y se pinta como vetas y burbujas que dejan ver el agua.
 
 ## Qué hace cada control
 

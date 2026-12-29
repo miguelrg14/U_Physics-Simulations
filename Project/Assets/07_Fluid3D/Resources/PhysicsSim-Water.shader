@@ -22,6 +22,7 @@ Shader "Hidden/PhysicsSim/Water"
         TEXTURE2D(_ThickTex);               // r: water along the ray, g: the same weighted by foam
         TEXTURE2D(_ColumnTex);              // water over each point of the tank's floor
         float4 _DepthTexel;
+        float _ThinBoost;
 
         float4 _Tan, _Texel, _Axis, _BoxMin, _BoxMax, _Sun;
         float4x4 _ViewToWorld;
@@ -63,10 +64,11 @@ Shader "Hidden/PhysicsSim/Water"
             {
                 c = lerp(float3(0.42, 0.55, 0.68), float3(0.06, 0.16, 0.36), saturate(h * 2.2));
                 c = lerp(c, float3(0.22, 0.2, 0.18), saturate(-h * 4));
-                // Two soft windows: they give flat water something to show
+                // A bright band over the horizon and tall soft windows above it: flat water has something to show
                 float a = atan2(d.x, d.z);
-                float window = smoothstep(0.32, 0.22, abs(frac(a * 0.477) - 0.5)) * smoothstep(0.08, 0.14, h) * smoothstep(0.62, 0.5, h);
-                c += window * 0.45;
+                c += smoothstep(0.03, 0.1, h) * smoothstep(0.22, 0.13, h) * 0.25;
+                float window = smoothstep(0.2, 0.15, abs(frac(a * 1.1141 + 0.15) - 0.5)) * smoothstep(0.2, 0.26, h) * smoothstep(0.8, 0.65, h);
+                c = lerp(c, float3(1, 1.06, 1.12), window * 0.75);
             }
             return c + float3(1, 0.9, 0.72) * (pow(toSun, 12) * 0.12 + pow(toSun, 600) * 4);
         }
@@ -176,7 +178,9 @@ Shader "Hidden/PhysicsSim/Water"
                 float z = Depth(i.uv);
                 if (z > NOTHING) return z - _DepthRef;
                 // The filter has one size in the world: fewer pixels the farther the water is
-                float pixels = min(_FilterRadius * _PixelsPerUnit / z, 40);
+                float pixels = _FilterRadius * _PixelsPerUnit / z;
+                if (_ThinBoost > 0) pixels *= 1 + _ThinBoost * saturate(1 - SAMPLE_TEXTURE2D_LOD(_ThickTex, sampler_LinearClamp, i.uv, 0).r * 4);
+                pixels = min(pixels, 2.0 * _Taps);
                 float stride = max(pixels / _Taps, 1);
                 int taps = (int)ceil(pixels / stride);
                 float sum = z, weights = 1;
@@ -315,7 +319,9 @@ Shader "Hidden/PhysicsSim/Water"
                 float z = Depth(i.uv);
                 float3 ray = mul((float3x3)_ViewToWorld, float3((i.uv * 2 - 1) * _Tan.xy, -1));
                 float3 from = _ViewToWorld._m03_m13_m23, d = normalize(ray);
-                float2 thick = SAMPLE_TEXTURE2D_LOD(_ThickTex, sampler_LinearClamp, i.uv, 0).rg;
+                float3 sums = SAMPLE_TEXTURE2D_LOD(_ThickTex, sampler_LinearClamp, i.uv, 0).rgb;
+                float2 thick = sums.rg;
+                float thick2 = sums.b;
                 float3 n = SAMPLE_TEXTURE2D_LOD(_NormalTex, sampler_LinearClamp, i.uv, 0).xyz * 2 - 1;
 
                 // How much of the pixel the water covers, from the four depths around it: a soft outline
@@ -354,11 +360,17 @@ Shader "Hidden/PhysicsSim/Water"
                     float3 up = _Planet > 0.5 ? normalize(p) : float3(0, 1, 0);
 
                     // Refraction: what is behind, moved by the slope of the surface, more the more water there is
-                    float3 slope = SAMPLE_TEXTURE2D_LOD(_NormalTex, sampler_LinearClamp, i.uv, 0).xyz * 2 - 1;
+                    // (the normal averaged over a few texels, so the joints behind bend in curves instead of trembling)
+                    float3 slope = 0;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float2 off = float2(k < 2 ? (k * 2 - 1) : 0, k < 2 ? 0 : (k * 2 - 5)) * _DepthTexel.xy * 9;
+                        slope += (SAMPLE_TEXTURE2D_LOD(_NormalTex, sampler_LinearClamp, i.uv + off, 0).xyz * 2 - 1) * 0.25;
+                    }
                     // (not near a pane of the tank: a moved sample would come from the other side of the wall)
                     float2 gap = (_BoxMax.xz - _BoxMin.xz) * 0.5 - abs(p.xz - (_BoxMax.xz + _BoxMin.xz) * 0.5);
-                    float pane = _Planet > 0.5 ? 0 : smoothstep(0.35, 0.05, min(gap.x, gap.y));
-                    float2 moved = i.uv - slope.xy * min(thick.r, 0.8) * 0.06 * (1 - pane);
+                    float pane = _Planet > 0.5 ? 0 : smoothstep(0.7, 0.15, min(gap.x, gap.y));
+                    float2 moved = i.uv - slope.xy * min(thick.r, 0.8) * 0.035 * (1 - pane);
                     float4 bent = SAMPLE_TEXTURE2D_LOD(_SceneTex, sampler_PointClamp, moved, 0);
                     if (bent.a < z) bent = behind;
 
@@ -369,9 +381,22 @@ Shader "Hidden/PhysicsSim/Water"
                     float3 through = exp(-thick.r * _Absorption * float3(2.4, 0.65, 0.42));
                     float light = saturate(dot(up, _Sun.xyz) * 0.6 + 0.55);
                     // Over the planet, thin water glows clear against the dark and only deep water turns navy
-                    float3 body = (_Planet > 0.5 ? lerp(float3(0.1, 0.42, 0.6), float3(0.004, 0.06, 0.2), saturate(thick.r * 3.5))
-                                                 : float3(0.01, 0.19, 0.26)) * light;
+                    float3 body = (_Planet > 0.5 ? lerp(float3(0.3, 0.72, 0.9), float3(0.004, 0.06, 0.2), saturate(thick.r * 3.5))
+                                                 : lerp(float3(0.03, 0.3, 0.33), float3(0.003, 0.08, 0.18), saturate(thick.r * 0.9))) * light;
                     float3 water = bent.rgb * through + body * (1 - through.g);
+
+                    // Against black space clear water would be grey: give it a colour of its own
+                    float space = _Planet > 0.5 ? step(z * length(ray) + 2, seen) : 0;
+                    water = lerp(water, float3(0.36, 0.76, 1) * max(light, 0.85) * (0.5 + 0.6 * saturate(dot(n, v))), space * 0.65 * saturate(1 - thick.r * 0.6));
+
+                    // Small ripples on the surface, sharper where the water runs
+                    float speed = saturate(thick2 / max(thick.r, 1e-3));
+                    // Three crossing trains of waves, bent by noise so that no pattern repeats
+                    float2 q = p.xz + p.y * 0.3 + (float2(Noise(p.xz * 1.7), Noise(p.xz * 1.7 + 9.3)) - 0.5) * 0.7;
+                    float2 rip = float2(0.91, 0.42) * cos(dot(q, float2(0.91, 0.42)) * 13 + _Time2 * 5)
+                               + float2(-0.54, 0.84) * cos(dot(q, float2(-0.54, 0.84)) * 19 + _Time2 * 6.5) * 0.7
+                               + float2(0.2, -0.98) * cos(dot(q, float2(0.2, -0.98)) * 29 + _Time2 * 8) * 0.45;
+                    float3 rippled = normalize(n + float3(rip.x, 0, rip.y) * (0.025 + 0.08 * speed) * (_Planet > 0.5 ? 0 : saturate(n.y)));
 
                     // Fresnel: a mirror at grazing angles, a window seen from above
                     // 1 on a step between two layers, inside the water (the outline against the background keeps its rim)
@@ -379,23 +404,28 @@ Shader "Hidden/PhysicsSim/Water"
                     float facing = max(saturate(dot(n, v)), layers * 0.75);
                     // Against glass there is no air to mirror at: the pane's own reflection is drawn with the tank
                     facing = max(facing, wet);
-                    float fresnel = 0.02 + 0.98 * pow(1 - facing, 5);
-                    float3 r = reflect(-v, n);
+                    // (in the tank a little stronger than true water, or a calm surface seen from above mirrors nothing)
+                    float fresnel = _Planet > 0.5 ? 0.02 + 0.98 * pow(1 - facing, 5)
+                                  : wet > 0.5 ? 0.02 : 0.06 + 0.94 * pow(1 - max(dot(rippled, v), layers * 0.75), 3);
+                    float3 r = reflect(-v, rippled);
                     r = normalize(r + up * max(0, 0.05 - dot(r, up)));
-                    water = lerp(water, Sky(r, up), fresnel);
+                    water = lerp(water, Sky(r, up), fresnel * (1 - 0.7 * space));
                     water += float3(1, 0.93, 0.8) * (pow(saturate(dot(r, _Sun.xyz)), 250) * 2.5 + pow(saturate(dot(r, _Sun.xyz)), 30) * 0.08);
 
                     // A bright rim where the surface turns away: it draws thin streams against the dark
-                    water += Sky(up, up) * pow(1 - facing, 2.5) * (_Planet > 0.5 ? 0.8 : 0.15);
+                    water += (_Planet > 0.5 ? float3(0.3, 0.6, 0.85) * 0.5 : Sky(up, up) * 0.15) * pow(1 - facing, 2.5);
+                    // A thin bright line along the outline
+                    water += float3(0.45, 0.75, 0.85) * saturate(1 - abs(cover - 0.75) * 3) * (1 - wet) * 0.35;
 
                     // Foam where the water is fast and broken, grainy, fixed to the water's surface
                     float amount = thick.g / max(thick.r, 1e-3);
                     float grain = Noise(p.xz * 22 + p.y * 9) * 0.6 + Noise(p.xy * 47 - p.z * 13) * 0.4;
-                    float foam = saturate(smoothstep(0.15, 0.85, amount) * (0.4 + grain));
+                    // Thin streams are never white: broken water has some body
+                    float foam = saturate(smoothstep(0.15, 0.85, amount) * (0.4 + grain)) * saturate(thick.r * 6);
                     water = lerp(water, float3(0.86, 0.93, 0.96) * (0.72 + 0.28 * saturate(dot(n, _Sun.xyz))), foam * 0.9);
 
                     // Thin edges fade into what is behind instead of ending in a hard outline
-                    colour = lerp(behind.rgb, water, saturate(thick.r / 0.03) * smoothstep(0.05, 0.85, cover));
+                    colour = lerp(behind.rgb, water, saturate(thick.r / (_Planet > 0.5 ? 0.1 : 0.03)) * smoothstep(0.05, 0.85, cover));
                     seen = z * length(ray);
                 }
                 return float4(Glass(colour, from, d, seen), 1);

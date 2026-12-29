@@ -107,7 +107,7 @@ namespace PhysicsSim.Fluid3D
             var colour = ScreenImage.Format(RenderTextureFormat.ARGBHalf);
             var single = ScreenImage.Format(RenderTextureFormat.RFloat, RenderTextureFormat.RHalf, RenderTextureFormat.ARGBHalf);
             // Additive blending: half floats, which every WebGL 2 with float targets can blend (32-bit ones need an extension)
-            var pair = ScreenImage.Format(RenderTextureFormat.RGHalf, RenderTextureFormat.ARGBHalf);
+            var pair = ScreenImage.Format(RenderTextureFormat.ARGBHalf);
 
             scene = ScreenImage.Fit(scene, w, h, colour, FilterMode.Point, 24, Planet != null ? (Light ? 2 : 4) : 1);
             depthA = ScreenImage.Fit(depthA, dw, dh, single, FilterMode.Point, 24);
@@ -139,6 +139,8 @@ namespace PhysicsSim.Fluid3D
             commands.SetGlobalFloat("_View", (int)View);
             commands.SetGlobalFloat("_Radius", Spacing * 0.95f);
             commands.SetGlobalFloat("_ThickRadius", Spacing * 1.1f);
+            // Over the planet lone particles keep nearly their size, or streams turn into strings of beads
+            commands.SetGlobalFloat("_MinSize", Planet != null ? 0.95f : 0f);
             // The splats overlap: scale their chords so that a particle adds the volume of water it stands for
             commands.SetGlobalFloat("_ThickNorm", Mathf.Pow(1f / 1.1f, 3f) * 3f / (4f * Mathf.PI));
 
@@ -186,6 +188,14 @@ namespace PhysicsSim.Fluid3D
                 commands.SetGlobalVector("_Texel", new Vector4(1f / thickA.width, 1f / thickA.height));
                 Filter(thickA, thickB, Pass.Blur, 1, 0);
                 Filter(thickB, thickA, Pass.Blur, 0, 1);
+                // Thin streams over the planet are smoothed harder, and their thickness once more
+                if (Planet != null)
+                {
+                    Filter(thickA, thickB, Pass.Blur, 1, 0);
+                    Filter(thickB, thickA, Pass.Blur, 0, 1);
+                }
+                commands.SetGlobalTexture("_ThickTex", thickA);
+                commands.SetGlobalFloat("_ThinBoost", Planet != null ? 1.5f : 0f);
 
                 SmoothedDepth = View == WaterView.Depth ? depthA : Smooth(depthA, depthB, tanY);
 
@@ -239,7 +249,7 @@ namespace PhysicsSim.Fluid3D
             commands.SetGlobalVector("_Texel", new Vector4(1f / width, 1f / height));
             commands.SetGlobalFloat("_PixelsPerUnit", height / (2f * tanY));
             commands.SetGlobalFloat("_FilterRadius", Smoothing);
-            commands.SetGlobalFloat("_Delta", Spacing * 1.6f);
+            commands.SetGlobalFloat("_Delta", Spacing * (Planet != null ? 2.6f : 1.6f));
             commands.SetGlobalFloat("_Mu", Spacing * 0.6f);
             commands.SetGlobalInt("_Taps", Light ? 7 : 10);
         }
@@ -249,6 +259,7 @@ namespace PhysicsSim.Fluid3D
         {
             commands.Clear();
             commands.SetGlobalFloat("_DepthRef", reference);
+            commands.SetGlobalFloat("_ThinBoost", 0f);
             var result = Smooth(from, spare, tanY);
             Graphics.ExecuteCommandBuffer(commands);
             return result;

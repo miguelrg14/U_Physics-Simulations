@@ -117,7 +117,7 @@ namespace PhysicsSim.Fluid2D
             mesh.bounds = new Bounds(Tank.center, Tank.size + Vector2.one);
         }
 
-        /// <summary> 0 to 1: how differently the neighbours of a particle move </summary>
+        /// <summary> 0 to 1: how fast the neighbours of a particle run into it. Sliding past (walls, floor) does not count </summary>
         static float Churn(SphFluid fluid, int i)
         {
             var grid = fluid.Grid;
@@ -135,11 +135,15 @@ namespace PhysicsSim.Fluid2D
                     float dx = fluid.X(j) - x, dy = fluid.Y(j) - y;
                     if (j == i || j >= fluid.Count || dx * dx + dy * dy > h * h) continue;
                     float du = fluid.VelocityX(j) - vx, dv = fluid.VelocityY(j) - vy;
-                    sum += Mathf.Sqrt(du * du + dv * dv);
+                    sum += Mathf.Max(0f, -(du * dx + dv * dy) / Mathf.Sqrt(dx * dx + dy * dy + 1e-8f));
                     near++;
                 }
             }
-            return near == 0 ? 0f : Mathf.Clamp01((sum / near - 0.65f) / 1.2f);
+            // Water resting on a wall or the floor jostles there: ask more of it
+            var box = new Vector4(x - fluid.MinX, fluid.MaxX - x, y - fluid.MinY, fluid.MaxY - y);
+            float wall = Mathf.Min(box.x, Mathf.Min(box.y, Mathf.Min(box.z, box.w)));
+            float start = wall < h ? 1.1f : 0.35f;
+            return near == 0 ? 0f : Mathf.Clamp01((sum / near - start) / 0.8f);
         }
 
         void OnCamera(ScriptableRenderContext context, Camera rendering)

@@ -16,11 +16,11 @@ Shader "Hidden/PhysicsSim/WaterSplatMesh"
             #pragma target 3.0
             #include "PhysicsSim-WaterSplat.hlsl"
 
-            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float2 look : TEXCOORD1; };
+            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float4 look : TEXCOORD1; float3 along : TEXCOORD2; };
 
             Varyings vert (Attributes input)
             {
-                return Splat(input.center, input.cornerAndColour.xy, _Radius * input.look.x, input.look.y);
+                return Splat(input.center, input.cornerAndColour.xy, _Radius, input.look, input.along);
             }
             ENDHLSL
         }
@@ -35,11 +35,11 @@ Shader "Hidden/PhysicsSim/WaterSplatMesh"
             #pragma target 3.0
             #include "PhysicsSim-WaterSplat.hlsl"
 
-            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float2 look : TEXCOORD1; };
+            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float4 look : TEXCOORD1; float3 along : TEXCOORD2; };
 
             Varyings vert (Attributes input)
             {
-                return Splat(input.center, input.cornerAndColour.xy, _ThickRadius * input.look.x, input.look.y);
+                return Splat(input.center, input.cornerAndColour.xy, _ThickRadius, input.look, input.along);
             }
             ENDHLSL
         }
@@ -54,11 +54,11 @@ Shader "Hidden/PhysicsSim/WaterSplatMesh"
             #pragma target 3.0
             #include "PhysicsSim-WaterSplat.hlsl"
 
-            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float2 look : TEXCOORD1; };
+            struct Attributes { float3 center : POSITION; float3 cornerAndColour : TEXCOORD0; float4 look : TEXCOORD1; float3 along : TEXCOORD2; };
 
             Varyings vert (Attributes input)
             {
-                return Splat(input.center, input.cornerAndColour.xy, _ThickRadius * input.look.x, input.look.y);
+                return Splat(input.center, input.cornerAndColour.xy, _ThickRadius, input.look, input.along);
             }
             ENDHLSL
         }

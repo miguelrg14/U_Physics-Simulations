@@ -24,8 +24,8 @@ Shader "Hidden/PhysicsSim/WaterSplatBuffers"
             Varyings vert (uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID)
             {
                 static const float2 corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
-                float2 look = SizeAndFoam(length(Velocities[instanceID]), Densities[instanceID].x / RestDensity);
-                return Splat(Positions[instanceID], corners[vertexID], _Radius * look.x, look.y);
+                float3 v = Velocities[instanceID];
+                return Splat(Positions[instanceID], corners[vertexID], _Radius, Look(length(v), Densities[instanceID].x / RestDensity), v);
             }
             ENDHLSL
         }
@@ -48,8 +48,8 @@ Shader "Hidden/PhysicsSim/WaterSplatBuffers"
             Varyings vert (uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID)
             {
                 static const float2 corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
-                float2 look = SizeAndFoam(length(Velocities[instanceID]), Densities[instanceID].x / RestDensity);
-                return Splat(Positions[instanceID], corners[vertexID], _ThickRadius * look.x, look.y);
+                float3 v = Velocities[instanceID];
+                return Splat(Positions[instanceID], corners[vertexID], _ThickRadius, Look(length(v), Densities[instanceID].x / RestDensity), v);
             }
             ENDHLSL
         }
@@ -72,8 +72,8 @@ Shader "Hidden/PhysicsSim/WaterSplatBuffers"
             Varyings vert (uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID)
             {
                 static const float2 corners[6] = { float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, -1), float2(1, 1), float2(-1, 1) };
-                float2 look = SizeAndFoam(length(Velocities[instanceID]), Densities[instanceID].x / RestDensity);
-                return Splat(Positions[instanceID], corners[vertexID], _ThickRadius * look.x, look.y);
+                float3 v = Velocities[instanceID];
+                return Splat(Positions[instanceID], corners[vertexID], _ThickRadius, Look(length(v), Densities[instanceID].x / RestDensity), v);
             }
             ENDHLSL
         }

@@ -28,8 +28,9 @@ namespace PhysicsSim.Fluid3D
         {
             public float3 Center;
             public float3 CornerAndColour;
-            /// <summary> Size and foam of the particle when it is drawn as water </summary>
-            public float2 Look;
+            /// <summary> Size, foam, speed and stretch of the particle when it is drawn as water, and where it goes </summary>
+            public float4 Look;
+            public float3 Along;
         }
 
         readonly Material bufferMaterial, meshMaterial;
@@ -140,7 +141,8 @@ namespace PhysicsSim.Fluid3D
             mesh.SetVertexBufferParams(capacity * 4,
                 new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
                 new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 3),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2));
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 3));
             // The indices never change: two triangles per quad
             var indices = new int[capacity * 6];
             for (int i = 0; i < capacity; i++)
@@ -179,17 +181,17 @@ namespace PhysicsSim.Fluid3D
                         ? math.saturate((Densities[i].x / RestDensity - 0.8f) / 0.4f)
                         : math.saturate(math.length(Velocities[i]) / MaxSpeed);
                     float3 p = Positions[i];
-                    // The same size as SizeAndFoam in PhysicsSim-WaterSplat.hlsl; the foam is finer here
+                    // As Look in PhysicsSim-WaterSplat.hlsl; the foam is finer here
                     float crowd = Densities[i].x / RestDensity, speed = math.length(Velocities[i]);
-                    var look = new float2(math.lerp(0.6f, 1f, math.saturate((crowd - 0.35f) / 0.45f)),
-                        0f);
+                    var look = new float4(math.lerp(0.6f, 1f, math.saturate((crowd - 0.35f) / 0.45f)), 0f,
+                        math.saturate((speed - 0.5f) / 3f), 1.6f * math.saturate((speed - 2f) / 3f) * math.saturate((0.9f - crowd) * 3f));
                     float4 around = Flow[Cell(p)];
                     float churn = math.length(Velocities[i] - around.xyz / around.w);
                     look.y = math.saturate((churn - 0.45f) / 0.9f) * math.saturate((speed - 1.2f) / 1.5f);
-                    Vertices[i * 4] = new Vertex { Center = p, CornerAndColour = new float3(-1, -1, t), Look = look };
-                    Vertices[i * 4 + 1] = new Vertex { Center = p, CornerAndColour = new float3(1, -1, t), Look = look };
-                    Vertices[i * 4 + 2] = new Vertex { Center = p, CornerAndColour = new float3(1, 1, t), Look = look };
-                    Vertices[i * 4 + 3] = new Vertex { Center = p, CornerAndColour = new float3(-1, 1, t), Look = look };
+                    Vertices[i * 4] = new Vertex { Center = p, CornerAndColour = new float3(-1, -1, t), Look = look, Along = Velocities[i] };
+                    Vertices[i * 4 + 1] = new Vertex { Center = p, CornerAndColour = new float3(1, -1, t), Look = look, Along = Velocities[i] };
+                    Vertices[i * 4 + 2] = new Vertex { Center = p, CornerAndColour = new float3(1, 1, t), Look = look, Along = Velocities[i] };
+                    Vertices[i * 4 + 3] = new Vertex { Center = p, CornerAndColour = new float3(-1, 1, t), Look = look, Along = Velocities[i] };
                 }
             }
         }
